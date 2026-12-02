@@ -404,46 +404,47 @@
 <!-- === [PART 2 ここまで] この真下に PART 3 を貼り付け === -->
 <!-- === [PART 3 ここから] PART 2 の真下に貼り付け === -->
 
-        <!-- --- [翌月・将来シミュレータータブHTML] ここから --- -->
+<!-- --- [翌月・将来シミュレータータブHTML] ここから --- -->
         <div id="futureSimulatorSection" class="hidden space-y-6">
+            <!-- 上部バー：予測期間の選択＆実績からの自動平均 -->
             <div class="kpi-card p-4 rounded-2xl shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                     <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center space-x-2">
-                        <i class="ph ph-compass text-emerald-700 text-lg"></i>
-                        <span>シミュレーション期間モードの切り替え</span>
+                        <i class="ph ph-chart-line-up text-emerald-700 text-lg"></i>
+                        <span>数年先の預金推移ビルダー</span>
                     </h2>
-                    <p class="text-xs text-slate-500 mt-0.5">翌月から3ヶ月後の直近予測と、半年から3年後の長期予測を切り替えられます</p>
+                    <p class="text-xs text-slate-500 mt-0.5">給料・ボーナス・支出・現金引出の平均から未来の貯蓄ペースを可視化します</p>
                 </div>
-                <div class="flex bg-slate-100 p-1 rounded-xl shrink-0 self-stretch sm:self-auto">
-                    <button id="simHorizonNearBtn" onclick="setSimHorizon('near')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition flex items-center justify-center space-x-1.5">
-                        <i class="ph ph-calendar-plus text-sm"></i>
-                        <span>直近・翌月モード</span>
-                    </button>
-                    <button id="simHorizonLongBtn" onclick="setSimHorizon('long')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center space-x-1.5">
-                        <i class="ph ph-trend-up text-sm"></i>
-                        <span>長期モード（半年〜3年）</span>
-                    </button>
+                <div class="flex flex-wrap items-center gap-2 self-stretch sm:self-auto">
+                    <div class="flex bg-slate-100 p-1 rounded-xl">
+                        <button type="button" id="simYearBtn1" onclick="setSimYears(1)" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">1年後</button>
+                        <button type="button" id="simYearBtn3" onclick="setSimYears(3)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition">3年後</button>
+                        <button type="button" id="simYearBtn5" onclick="setSimYears(5)" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">5年後</button>
+                        <button type="button" id="simYearBtn10" onclick="setSimYears(10)" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">10年後</button>
+                    </div>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="kpi-card p-5 rounded-2xl shadow-sm space-y-5">
+                <!-- 左カラム：平均収支・目標設定 -->
+                <div class="kpi-card p-5 rounded-2xl shadow-sm space-y-4">
                     <div class="flex items-center justify-between gap-2">
-                        <div>
-                            <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2">
-                                <i class="ph ph-sliders-horizontal text-emerald-700 text-lg"></i>
-                                <span>毎月のベース収支</span>
-                            </h2>
-                            <p class="text-xs text-slate-500">平均値と来月の増減をスライダーで試せます</p>
-                        </div>
-                        <button onclick="autoEstimateBaseFromRecords()" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-2xs font-bold transition shrink-0">
-                            リストから自動反映
+                        <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-1.5">
+                            <i class="ph ph-sliders-horizontal text-emerald-700 text-base"></i>
+                            <span>平均ペース＆目標設定</span>
+                        </h3>
+                        <button type="button" onclick="autoEstimateBaseFromRecords()" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-2xs font-bold transition shrink-0 flex items-center space-x-1">
+                            <i class="ph ph-sparkle"></i>
+                            <span>実績から自動平均</span>
                         </button>
                     </div>
+                    <p id="simAutoNote" class="text-2xs text-slate-500 leading-relaxed">
+                        登録済みの入出金データから、月平均・ボーナス平均をワンタップで計算できます。
+                    </p>
 
-                    <div class="space-y-3.5">
+                    <div class="space-y-3">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">毎月の平均手取り収入（給料など）</label>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">お給料の平均（月額）</label>
                             <div class="relative">
                                 <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600 font-bold">¥</span>
                                 <input type="number" id="simMonthlyIncome" oninput="updateFutureSimulation()" step="5000" class="w-full pl-8 pr-4 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
@@ -451,113 +452,89 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">毎月の平均支出（PayPay＋現金＋固定費）</label>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ボーナスの平均（年間合計）</label>
                             <div class="relative">
-                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-rose-600 font-bold">¥</span>
-                                <input type="number" id="simMonthlyExpense" oninput="updateFutureSimulation()" step="5000" class="w-full pl-8 pr-4 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600 font-bold">¥</span>
+                                <input type="number" id="simYearlyBonus" oninput="updateFutureSimulation()" step="10000" class="w-full pl-8 pr-4 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid grid-cols-2 gap-2.5">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">ボーナス純増（年額）</label>
-                                <input type="number" id="simYearlyBonus" oninput="updateFutureSimulation()" step="10000" class="w-full px-3 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">支出・引落平均(月)</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-rose-500 font-bold text-xs">¥</span>
+                                    <input type="number" id="simMonthlyExpense" oninput="updateFutureSimulation()" step="5000" class="w-full pl-7 pr-2 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                </div>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">年間の特別費予算</label>
-                                <input type="number" id="simYearlySpecial" oninput="updateFutureSimulation()" step="10000" class="w-full px-3 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">現金引出平均(月)</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-rose-500 font-bold text-xs">¥</span>
+                                    <input type="number" id="simMonthlyCash" oninput="updateFutureSimulation()" step="5000" class="w-full pl-7 pr-2 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                </div>
                             </div>
                         </div>
 
-                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                            <span class="text-xs font-semibold text-slate-600">毎月のベース貯金ペース</span>
-                            <span id="simMonthlyNetDisplay" class="text-base font-bold text-emerald-700">+¥0 / 月</span>
-                        </div>
-
-                        <div id="nearTermAdjustBox" class="p-4 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2">
-                            <div class="flex items-center justify-between">
-                                <label class="text-xs font-bold text-amber-950 flex items-center space-x-1">
-                                    <i class="ph ph-lightning text-amber-600"></i>
-                                    <span>来月の出費・PayPay変動テスト</span>
-                                </label>
-                                <span id="simNextMonthVarLabel" class="text-xs font-extrabold text-amber-800 bg-white px-2 py-0.5 rounded-md border border-amber-200">±¥0</span>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">年間特別費(任意)</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-violet-600 font-bold text-xs">¥</span>
+                                    <input type="number" id="simYearlySpecial" oninput="updateFutureSimulation()" step="10000" class="w-full pl-7 pr-2 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                </div>
                             </div>
-                            <p class="text-2xs text-amber-800 leading-relaxed">
-                                来月の出費増減を動かして、翌月末の推定残高をチェックできます。
-                            </p>
-                            <input type="range" id="simNextMonthVarSlider" min="-50000" max="100000" step="5000" value="0" oninput="updateFutureSimulation()" class="w-full accent-amber-600 cursor-pointer">
-                            <div class="flex justify-between text-2xs text-amber-700 font-medium">
-                                <span>-5万</span>
-                                <span>±0</span>
-                                <span>+5万</span>
-                                <span>+10万</span>
+                            <div>
+                                <label class="block text-xs font-semibold text-amber-700 mb-1">目標貯金額ライン</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-amber-600 font-bold text-xs">¥</span>
+                                    <input type="number" id="simTargetAmount" oninput="updateFutureSimulation()" step="100000" class="w-full pl-7 pr-2 py-2 text-sm font-bold border border-amber-200 bg-amber-50/40 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
                             </div>
                         </div>
 
-                        <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
-                            <div class="flex items-center justify-between">
-                                <label class="text-xs font-bold text-emerald-950 flex items-center space-x-1">
-                                    <i class="ph ph-sparkle text-emerald-700"></i>
-                                    <span>毎月継続して節約・増収できたら？</span>
-                                </label>
-                                <span id="simExtraLabel" class="text-xs font-extrabold text-emerald-800 bg-white px-2 py-0.5 rounded-md border border-emerald-200">+¥0 / 月</span>
-                            </div>
-                            <input type="range" id="simExtraSlider" min="0" max="50000" step="5000" value="0" oninput="updateFutureSimulation()" class="w-full accent-emerald-700 cursor-pointer">
-                            <div class="flex justify-between text-2xs text-emerald-700 font-medium">
-                                <span>現状維持</span>
-                                <span>+1.5万</span>
-                                <span>+3万</span>
-                                <span>+5万</span>
-                            </div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-600">毎月の通常貯蓄ペース</span>
+                            <span id="simMonthlyNetDisplay" class="text-sm font-extrabold text-emerald-700">+¥0 / 月</span>
                         </div>
 
-                        <button onclick="saveSimulatorSettings()" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition flex items-center justify-center space-x-1.5">
+                        <button type="button" onclick="saveSimulatorSettings()" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition flex items-center justify-center space-x-1.5">
                             <i class="ph ph-floppy-disk"></i>
-                            <span>このベース設定を保存する</span>
+                            <span>この平均設定を保存する</span>
                         </button>
                     </div>
                 </div>
 
+                <!-- 右2カラム：モチベーション指標カード＆推移グラフ -->
                 <div class="lg:col-span-2 space-y-5 flex flex-col">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div class="kpi-card p-4 rounded-2xl shadow-sm">
-                            <span id="projCard1Title" class="text-xs font-bold text-slate-400">今月末（予定反映後）</span>
-                            <div id="proj6mDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">¥0</div>
-                            <div id="proj6mDiff" class="text-xs font-semibold text-emerald-600 mt-1">現在より +¥0</div>
-                        </div>
-                        <div class="kpi-card p-4 rounded-2xl border-2 border-emerald-300 shadow-sm">
-                            <span id="projCard2Title" class="text-xs font-bold text-emerald-700">翌月末の推定預金</span>
-                            <div id="proj1yDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">¥0</div>
-                            <div id="proj1yDiff" class="text-xs font-semibold text-emerald-600 mt-1">現在より +¥0</div>
+                            <span class="text-xs font-bold text-slate-400">年間の貯蓄ペース（ボーナス込）</span>
+                            <div id="simAnnualSaveDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">+¥0</div>
+                            <div id="simAnnualSaveSub" class="text-xs font-medium text-slate-500 mt-1">月換算 +¥0 / 月</div>
                         </div>
                         <div class="uguisu-gradient p-4 rounded-2xl text-white shadow-sm">
-                            <span id="projCard3Title" class="text-xs font-bold text-emerald-100">3ヶ月後の推定預金</span>
-                            <div id="proj3yDisplay" class="text-xl sm:text-2xl font-extrabold mt-1">¥0</div>
-                            <div id="proj3yDiff" class="text-xs font-semibold text-emerald-100 mt-1">現在より +¥0</div>
+                            <span id="simFutureTotalTitle" class="text-xs font-bold text-emerald-100">3年後の予測預金残高</span>
+                            <div id="simFutureTotalDisplay" class="text-xl sm:text-2xl font-extrabold mt-1">¥0</div>
+                            <div id="simFutureTotalDiff" class="text-xs font-semibold text-emerald-100 mt-1">現在より +¥0</div>
                         </div>
-                    </div>
-
-                    <div id="nextMonthBreakdownBox" class="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                        <div class="space-y-1">
-                            <div class="flex items-center space-x-2">
-                                <span class="px-2 py-0.5 rounded-md bg-emerald-700 text-white text-2xs font-bold">翌月内訳</span>
-                                <h4 id="nextMonthBreakdownTitle" class="text-xs font-bold text-slate-800">来月の推定キャッシュフロー計算式</h4>
-                            </div>
-                            <p id="nextMonthBreakdownText" class="text-xs text-slate-600 leading-relaxed"></p>
+                        <div class="kpi-card p-4 rounded-2xl border-2 border-amber-200 bg-amber-50/30 shadow-sm">
+                            <span class="text-xs font-bold text-amber-700 flex items-center space-x-1">
+                                <i class="ph ph-trophy"></i>
+                                <span>目標ライン達成予測</span>
+                            </span>
+                            <div id="simGoalEtaDisplay" class="text-lg sm:text-xl font-extrabold text-amber-900 mt-1">-</div>
+                            <div id="simGoalEtaSub" class="text-xs font-medium text-amber-700 mt-1">目標を設定してください</div>
                         </div>
-                        <button onclick="generateNextMonthRoutine(); switchMainTab('short');" class="px-3 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold shrink-0 transition flex items-center space-x-1">
-                            <i class="ph ph-calendar-check"></i>
-                            <span>翌月予定を日別リストへ反映</span>
-                        </button>
                     </div>
 
                     <div class="kpi-card p-5 rounded-2xl shadow-sm flex-1 flex flex-col">
                         <div class="mb-4">
                             <h3 id="simChartTitle" class="text-base font-bold text-slate-900 flex items-center space-x-2">
                                 <i class="ph ph-trend-up text-emerald-700 text-lg"></i>
-                                <span>預金推移シミュレーション</span>
+                                <span>3年後の預金推移グラフ</span>
                             </h3>
-                            <p id="simChartSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+                            <p id="simChartSubtitle" class="text-xs text-slate-500 mt-0.5">現在の確定残高から、毎月の平均収支と年2回のボーナスを積み上げた予測推移です</p>
                         </div>
                         <div class="relative flex-1 chart-box-sim w-full">
                             <canvas id="futureChart"></canvas>
@@ -1188,121 +1165,277 @@ function formatDateStr(val) {
         }
         // --- [一覧テーブル・メイングラフ描画処理] ここまで ---
 
-        // --- [翌月・将来シミュレーター処理] ここから ---
-        function setSimHorizon(horizon) {
-            state.simHorizon = horizon;
-            const isNear = horizon === 'near';
-            const act = 'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition flex items-center justify-center space-x-1.5';
-            const idl = 'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center space-x-1.5';
-            document.getElementById('simHorizonNearBtn').className = isNear ? act : idl;
-            document.getElementById('simHorizonLongBtn').className = isNear ? idl : act;
-            document.getElementById('nearTermAdjustBox').classList.toggle('hidden', !isNear);
-            document.getElementById('nextMonthBreakdownBox').classList.toggle('hidden', !isNear);
+// --- [翌月・将来シミュレーター処理] ここから ---
+        const SIM_YEAR_OPTIONS = '1,3,5,10'.split(',').map(Number);
+
+        function setSimYears(years) {
+            state.simConfig.simYears = years;
+            updateSimYearButtons();
             updateFutureSimulation();
+            saveLocalBackup();
+        }
+
+        function updateSimYearButtons() {
+            const currentYears = Number(state.simConfig.simYears) || 3;
+            const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition';
+            const idleCls = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+            SIM_YEAR_OPTIONS.forEach(y => {
+                const btn = document.getElementById(`simYearBtn${y}`);
+                if (btn) btn.className = (y === currentYears) ? activeCls : idleCls;
+            });
         }
 
         function initSimulatorInputs() {
-            document.getElementById('simMonthlyIncome').value = state.simConfig.monthlyIncome;
-            document.getElementById('simMonthlyExpense').value = state.simConfig.monthlyExpense;
-            document.getElementById('simYearlyBonus').value = state.simConfig.yearlyBonus;
-            document.getElementById('simYearlySpecial').value = state.simConfig.yearlySpecial;
+            const cfg = state.simConfig || {};
+            if (cfg.monthlyCash === undefined) cfg.monthlyCash = 35000;
+            if (cfg.targetAmount === undefined) cfg.targetAmount = 3000000;
+            if (cfg.simYears === undefined) cfg.simYears = 3;
+            state.simConfig = cfg;
+
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val;
+            };
+            setVal('simMonthlyIncome', cfg.monthlyIncome ?? 250000);
+            setVal('simMonthlyExpense', cfg.monthlyExpense ?? 145000);
+            setVal('simMonthlyCash', cfg.monthlyCash ?? 35000);
+            setVal('simYearlyBonus', cfg.yearlyBonus ?? 400000);
+            setVal('simYearlySpecial', cfg.yearlySpecial ?? 200000);
+            setVal('simTargetAmount', cfg.targetAmount ?? 3000000);
+            updateSimYearButtons();
         }
 
         function autoEstimateBaseFromRecords() {
-            let inc = 0, exp = 0, spc = 0;
-            state.records.forEach(r => { if (r.type === 'income') inc += r.amount; else if (r.type === 'special') spc += r.amount; else exp += r.amount; });
-            if (inc > 0) document.getElementById('simMonthlyIncome').value = inc;
-            if (exp > 0) document.getElementById('simMonthlyExpense').value = Math.min(exp, 250000);
-            if (spc > 0) document.getElementById('simYearlySpecial').value = spc * 2;
+            if (!state.records || state.records.length === 0) {
+                showToast('計算できる登録データがまだありません', true);
+                return;
+            }
+            const incomeByMonth = {};
+            const expenseByMonth = {};
+            const cashByMonth = {};
+            const bonusByYear = {};
+            const specialByYear = {};
+
+            state.records.forEach(r => {
+                const norm = normalizeDateStr(r.date);
+                const ym = norm.slice(0, 7);
+                const yr = norm.slice(0, 4);
+                const amt = Number(r.amount) || 0;
+                if (amt <= 0) return;
+
+                if (r.type === 'income') {
+                    if (r.category === 'ボーナス') {
+                        bonusByYear[yr] = (bonusByYear[yr] || 0) + amt;
+                    } else {
+                        incomeByMonth[ym] = (incomeByMonth[ym] || 0) + amt;
+                    }
+                } else if (r.type === 'special') {
+                    specialByYear[yr] = (specialByYear[yr] || 0) + amt;
+                } else {
+                    if (r.category === '現金引出') {
+                        cashByMonth[ym] = (cashByMonth[ym] || 0) + amt;
+                    } else {
+                        expenseByMonth[ym] = (expenseByMonth[ym] || 0) + amt;
+                    }
+                }
+            });
+
+            const calcAvg = mapObj => {
+                const vals = Object.values(mapObj);
+                if (vals.length === 0) return null;
+                const sum = vals.reduce((a, b) => a + b, 0);
+                return Math.round((sum / vals.length) / 1000) * 1000;
+            };
+
+            const avgInc = calcAvg(incomeByMonth);
+            const avgExp = calcAvg(expenseByMonth);
+            const avgCash = calcAvg(cashByMonth);
+            const avgBonus = calcAvg(bonusByYear);
+            const avgSpecial = calcAvg(specialByYear);
+
+            if (avgInc !== null) document.getElementById('simMonthlyIncome').value = avgInc;
+            if (avgExp !== null) document.getElementById('simMonthlyExpense').value = avgExp;
+            if (avgCash !== null) document.getElementById('simMonthlyCash').value = avgCash;
+            if (avgBonus !== null) document.getElementById('simYearlyBonus').value = avgBonus;
+            if (avgSpecial !== null) document.getElementById('simYearlySpecial').value = avgSpecial;
+
+            const noteEl = document.getElementById('simAutoNote');
+            if (noteEl) {
+                const incMonths = Object.keys(incomeByMonth).length;
+                const expMonths = Object.keys(expenseByMonth).length;
+                noteEl.textContent = `登録実績（収入${incMonths}ヶ月分・支出${expMonths}ヶ月分）から千円単位で自動平均を反映しました。`;
+            }
             updateFutureSimulation();
-            showToast('登録データから毎月の収支目安を反映しました');
+            showToast('実績データから各平均値を自動反映しました');
         }
 
         function updateFutureSimulation() {
-            const monthlyInc = Number(document.getElementById('simMonthlyIncome').value) || 0;
-            const monthlyExp = Number(document.getElementById('simMonthlyExpense').value) || 0;
-            const yearlyBonus = Number(document.getElementById('simYearlyBonus').value) || 0;
-            const yearlySpecial = Number(document.getElementById('simYearlySpecial').value) || 0;
-            const extraSavings = Number(document.getElementById('simExtraSlider').value) || 0;
-            const nextMonthVar = Number(document.getElementById('simNextMonthVarSlider').value) || 0;
+            const monthlyInc = Number(document.getElementById('simMonthlyIncome')?.value) || 0;
+            const monthlyExp = Number(document.getElementById('simMonthlyExpense')?.value) || 0;
+            const monthlyCash = Number(document.getElementById('simMonthlyCash')?.value) || 0;
+            const yearlyBonus = Number(document.getElementById('simYearlyBonus')?.value) || 0;
+            const yearlySpecial = Number(document.getElementById('simYearlySpecial')?.value) || 0;
+            const targetAmount = Number(document.getElementById('simTargetAmount')?.value) || 0;
+            const simYears = Number(state.simConfig.simYears) || 3;
 
-            state.simConfig = { monthlyIncome: monthlyInc, monthlyExpense: monthlyExp, yearlyBonus, yearlySpecial };
-            document.getElementById('simExtraLabel').textContent = `+${formatYen(extraSavings)} / 月`;
-            document.getElementById('simNextMonthVarLabel').textContent = `${nextMonthVar > 0 ? '+' : (nextMonthVar === 0 ? '±' : '')}${formatYen(nextMonthVar)}`;
+            state.simConfig = {
+                monthlyIncome: monthlyInc,
+                monthlyExpense: monthlyExp,
+                monthlyCash: monthlyCash,
+                yearlyBonus: yearlyBonus,
+                yearlySpecial: yearlySpecial,
+                targetAmount: targetAmount,
+                simYears: simYears
+            };
 
-            const baseNet = monthlyInc - monthlyExp;
+            const monthlyNet = monthlyInc - monthlyExp - monthlyCash;
+            const annualSave = (monthlyNet * 12) + yearlyBonus - yearlySpecial;
+            const monthlyAvgAll = annualSave / 12;
+
             const netEl = document.getElementById('simMonthlyNetDisplay');
-            netEl.textContent = `${baseNet >= 0 ? '+' : ''}${formatYen(baseNet)} / 月`;
-            netEl.className = `text-base font-bold ${baseNet >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+            if (netEl) {
+                netEl.textContent = `${monthlyNet >= 0 ? '+' : ''}${formatYen(monthlyNet)} / 月`;
+                netEl.className = `text-sm font-extrabold ${monthlyNet >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+            }
 
             let confirmed = state.baseBalance;
-            state.records.forEach(r => { if (r.status === 'confirmed') confirmed += (r.type === 'income' ? r.amount : -r.amount); });
+            state.records.forEach(r => {
+                if (r.status === 'confirmed') confirmed += (r.type === 'income' ? r.amount : -r.amount);
+            });
 
-            const [refYear, refMonth] = (document.getElementById('txDate').value || getTodayStr()).split('-').map(Number);
-            const getYm = off => { const d = new Date(refYear, refMonth - 1 + off, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-            const getMLabel = off => `${new Date(refYear, refMonth - 1 + off, 1).getMonth() + 1}月末`;
+            const now = new Date();
+            const startYear = now.getFullYear();
+            const startMonth = now.getMonth();
+            const totalMonths = simYears * 12;
+            const stepMonths = simYears === 1 ? 1 : (simYears === 3 ? 3 : (simYears === 5 ? 6 : 12));
+            const monthlySpecialAvg = yearlySpecial / 12;
 
-            let thisMonthDelta = 0;
-            state.records.forEach(r => { if (r.status === 'planned' && r.date.startsWith(getYm(0))) thisMonthDelta += (r.type === 'income' ? r.amount : -r.amount); });
-            const endThisMonth = confirmed + thisMonthDelta;
-            const getSpc = ym => state.records.filter(r => r.status === 'planned' && r.type === 'special' && r.date.startsWith(ym)).reduce((s, r) => s + r.amount, 0);
+            const labels = ['現在'];
+            const dataPoints = [Math.round(confirmed)];
+            let running = confirmed;
 
-            if (state.simHorizon === 'near') {
-                const spc1 = getSpc(getYm(1)), spc2 = getSpc(getYm(2)), spc3 = getSpc(getYm(3));
-                const b1 = endThisMonth + baseNet - spc1, b2 = b1 + baseNet - spc2, b3 = b2 + baseNet - spc3;
-                const a1 = b1 - nextMonthVar + extraSavings, a2 = a1 + baseNet - spc2 + extraSavings, a3 = a2 + baseNet - spc3 + extraSavings;
-
-                document.getElementById('projCard1Title').textContent = `今月末（${getMLabel(0)}・予定反映後）`;
-                document.getElementById('proj6mDisplay').textContent = formatYen(endThisMonth);
-                document.getElementById('proj6mDiff').textContent = `現在確定より ${endThisMonth - confirmed >= 0 ? '+' : ''}${formatYen(endThisMonth - confirmed)}`;
-                document.getElementById('projCard2Title').textContent = `翌月末（${getMLabel(1)}）の推定預金`;
-                document.getElementById('proj1yDisplay').textContent = formatYen(a1);
-                document.getElementById('proj1yDiff').textContent = `今月末より ${a1 - endThisMonth >= 0 ? '+' : ''}${formatYen(a1 - endThisMonth)}`;
-                document.getElementById('projCard3Title').textContent = `3ヶ月後（${getMLabel(3)}）の推定預金`;
-                document.getElementById('proj3yDisplay').textContent = formatYen(a3);
-                document.getElementById('proj3yDiff').textContent = `現在確定より ${a3 - confirmed >= 0 ? '+' : ''}${formatYen(a3 - confirmed)}`;
-                document.getElementById('nextMonthBreakdownTitle').textContent = `翌月（${getMLabel(1)}）の推定内訳`;
-                document.getElementById('nextMonthBreakdownText').innerHTML = `今月末(<b>${formatYen(endThisMonth)}</b>) ＋ ベース収支(<b>${baseNet >= 0 ? '+' : ''}${formatYen(baseNet)}</b>) － 特別費(<b>-${formatYen(spc1)}</b>) ＝ 翌月末 <b class="text-emerald-800 underline">${formatYen(a1)}</b>`;
-                document.getElementById('simChartSubtitle').textContent = '今月の予定と来月以降のベース収支・登録済み特別費を合算した直近予測です';
-                renderFutureChart(['現在', getMLabel(0), getMLabel(1), getMLabel(2), getMLabel(3)], [confirmed, endThisMonth, b1, b2, b3], [confirmed, endThisMonth, a1, a2, a3], (extraSavings > 0 || nextMonthVar !== 0));
-            } else {
-                const spcAvg = yearlySpecial / 12;
-                const labels = ['現在'], baseArr = [confirmed], impArr = [confirmed];
-                let rb = confirmed, ri = confirmed;
-                for (let m = 1; m <= 36; m++) {
-                    const bonus = (m % 6 === 0) ? (yearlyBonus / 2) : 0;
-                    rb += baseNet - spcAvg + bonus;
-                    ri += baseNet - spcAvg + bonus + extraSavings;
-                    if (m % 3 === 0) { labels.push(`${m}ヶ月後`); baseArr.push(Math.round(rb)); impArr.push(Math.round(ri)); }
+            for (let m = 1; m <= totalMonths; m++) {
+                const bonusAdd = (m % 6 === 0) ? (yearlyBonus / 2) : 0;
+                running += monthlyNet - monthlySpecialAvg + bonusAdd;
+                if (m % stepMonths === 0 || m === totalMonths) {
+                    const d = new Date(startYear, startMonth + m, 1);
+                    const lbl = simYears >= 10
+                        ? `${d.getFullYear()}年`
+                        : `${d.getFullYear()}年${d.getMonth() + 1}月`;
+                    labels.push(lbl);
+                    dataPoints.push(Math.round(running));
                 }
-                const calcM = m => Math.round(confirmed + (baseNet - spcAvg + extraSavings) * m + (yearlyBonus / 2) * Math.floor(m / 6));
-                const v6 = calcM(6), v12 = calcM(12), v36 = calcM(36);
-                document.getElementById('projCard1Title').textContent = '半年後（6ヶ月後）の推定預金';
-                document.getElementById('proj6mDisplay').textContent = formatYen(v6);
-                document.getElementById('proj6mDiff').textContent = `現在より ${v6 - confirmed >= 0 ? '+' : ''}${formatYen(v6 - confirmed)}`;
-                document.getElementById('projCard2Title').textContent = '1年後（12ヶ月後）の推定預金';
-                document.getElementById('proj1yDisplay').textContent = formatYen(v12);
-                document.getElementById('proj1yDiff').textContent = `現在より ${v12 - confirmed >= 0 ? '+' : ''}${formatYen(v12 - confirmed)}`;
-                document.getElementById('projCard3Title').textContent = '3年後（36ヶ月後）の推定預金';
-                document.getElementById('proj3yDisplay').textContent = formatYen(v36);
-                document.getElementById('proj3yDiff').textContent = `現在より ${v36 - confirmed >= 0 ? '+' : ''}${formatYen(v36 - confirmed)}`;
-                document.getElementById('simChartSubtitle').textContent = 'ボーナスや年間特別費も加味した3年間の長期予測です';
-                renderFutureChart(labels, baseArr, impArr, extraSavings > 0);
             }
+
+            const finalBalance = Math.round(running);
+            const totalDiff = finalBalance - confirmed;
+
+            document.getElementById('simAnnualSaveDisplay').textContent = `${annualSave >= 0 ? '+' : ''}${formatYen(annualSave)}`;
+            document.getElementById('simAnnualSaveSub').textContent = `月換算 ${monthlyAvgAll >= 0 ? '+' : ''}${formatYen(monthlyAvgAll)} / 月`;
+            document.getElementById('simFutureTotalTitle').textContent = `${simYears}年後の予測預金残高`;
+            document.getElementById('simFutureTotalDisplay').textContent = formatYen(finalBalance);
+            document.getElementById('simFutureTotalDiff').textContent = `現在より ${totalDiff >= 0 ? '+' : ''}${formatYen(totalDiff)}`;
+
+            const etaEl = document.getElementById('simGoalEtaDisplay');
+            const etaSubEl = document.getElementById('simGoalEtaSub');
+            if (targetAmount <= 0) {
+                etaEl.textContent = '未設定';
+                etaSubEl.textContent = '左の欄に目標金額を入力してください';
+            } else if (confirmed >= targetAmount) {
+                etaEl.textContent = '達成済み！';
+                etaSubEl.textContent = `目標 ${formatYen(targetAmount)} をクリアしています`;
+            } else if (annualSave <= 0) {
+                etaEl.textContent = 'ペース見直し';
+                etaSubEl.textContent = '年間収支がプラスになると予測が表示されます';
+            } else {
+                let simBal = confirmed;
+                let hitMonth = null;
+                for (let m = 1; m <= 360; m++) {
+                    const bonusAdd = (m % 6 === 0) ? (yearlyBonus / 2) : 0;
+                    simBal += monthlyNet - monthlySpecialAvg + bonusAdd;
+                    if (simBal >= targetAmount) {
+                        hitMonth = m;
+                        break;
+                    }
+                }
+                if (hitMonth !== null) {
+                    const yPart = Math.floor(hitMonth / 12);
+                    const mPart = hitMonth % 12;
+                    const hitDate = new Date(startYear, startMonth + hitMonth, 1);
+                    const durationTxt = yPart > 0
+                        ? (mPart > 0 ? `あと${yPart}年${mPart}ヶ月` : `あと${yPart}年`)
+                        : `あと${mPart}ヶ月`;
+                    etaEl.textContent = durationTxt;
+                    etaSubEl.textContent = `${hitDate.getFullYear()}年${hitDate.getMonth() + 1}月頃に ${formatYen(targetAmount)} 達成予定`;
+                } else {
+                    etaEl.textContent = '30年以上先';
+                    etaSubEl.textContent = '目標金額または貯蓄ペースを調整してみてください';
+                }
+            }
+
+            document.getElementById('simChartTitle').innerHTML = `<i class="ph ph-trend-up text-emerald-700 text-lg"></i><span>${simYears}年後までの預金推移グラフ</span>`;
+            document.getElementById('simChartSubtitle').textContent = `現在の確定残高（${formatYen(confirmed)}）から、平均収支と年2回のボーナスを積み上げた予測です`;
+            renderFutureChart(labels, dataPoints, targetAmount);
         }
 
-        function renderFutureChart(labels, baseData, impData, showImp) {
-            const ctx = document.getElementById('futureChart').getContext('2d');
+        function renderFutureChart(labels, dataPoints, targetAmount) {
+            const canvas = document.getElementById('futureChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
             if (futureChartInstance) futureChartInstance.destroy();
-            const datasets = [{ label: '基本ペース', data: baseData, borderColor: '#35503d', backgroundColor: 'rgba(74, 107, 83, 0.09)', borderWidth: 3, pointRadius: 4, tension: 0.25, fill: true }];
-            if (showImp) datasets.push({ label: '調整後の推定預金', data: impData, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', borderWidth: 3, borderDash: Array(2).fill(5), pointRadius: 4, tension: 0.25, fill: true });
+
+            const datasets = [
+                {
+                    label: '予測預金残高',
+                    data: dataPoints,
+                    borderColor: '#35503d',
+                    backgroundColor: 'rgba(74, 107, 83, 0.12)',
+                    borderWidth: 3,
+                    pointBackgroundColor: '#35503d',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    tension: 0.25,
+                    fill: true
+                }
+            ];
+
+            if (targetAmount > 0) {
+                datasets.push({
+                    label: '目標貯金額ライン',
+                    data: labels.map(() => targetAmount),
+                    borderColor: '#f59e0b',
+                    borderWidth: 2,
+                    borderDash: Array(2).fill(6),
+                    pointRadius: 0,
+                    fill: false
+                });
+            }
+
             futureChartInstance = new Chart(ctx, {
                 type: 'line',
                 data: { labels, datasets },
                 options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { display: showImp, position: 'top' }, tooltip: { backgroundColor: '#0f172a', padding: 12, callbacks: { label: c => `${c.dataset.label}: ${formatYen(c.raw)}` } } },
-                    scales: { y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 }, callback: v => '¥' + Math.round(v / 10000) + '万' } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } }
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: targetAmount > 0, position: 'top' },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            callbacks: { label: c => `${c.dataset.label}: ${formatYen(c.raw)}` }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { size: 11 }, callback: v => '¥' + Math.round(v / 10000) + '万' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 } }
+                        }
+                    }
                 }
             });
         }
@@ -1316,10 +1449,10 @@ function formatDateStr(val) {
                 return;
             }
             const inc = Number(state.simConfig.monthlyIncome) || 250000;
-            const exp = Number(state.simConfig.monthlyExpense) || 180000;
-            const cash = Math.round((exp * 0.2) / 1000) * 1000;
-            const paypay = Math.round((exp * 0.35) / 1000) * 1000;
-            const fixed = Math.max(0, exp - cash - paypay);
+            const exp = Number(state.simConfig.monthlyExpense) || 145000;
+            const cash = Number(state.simConfig.monthlyCash) || 35000;
+            const paypay = Math.round((exp * 0.45) / 1000) * 1000;
+            const fixed = Math.max(0, exp - paypay);
             const bid = Date.now();
             const mNum = nd.getMonth() + 1;
             state.records.push(
