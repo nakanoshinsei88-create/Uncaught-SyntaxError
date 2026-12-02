@@ -1126,10 +1126,10 @@ function formatDateStr(val) {
                 const jpDate = formatDateJp(item.date);
                 const isEditing = editingAmountId === item.id;
                 const amountCellHtml = isEditing
-                    ? `<div class="inline-flex items-center justify-end space-x-1">
+                    ? `<div class="inline-flex items-center justify-end space-x-1.5">
                         <input type="number" id="inlineAmountInput" value="${item.amount}" min="1" inputmode="numeric" onkeydown="handleInlineAmountKey(event, '${item.id}')" class="w-24 px-2 py-1 text-right text-xs sm:text-sm font-bold text-slate-900 bg-white border border-emerald-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                        <button type="button" onclick="saveEditAmount('${item.id}')" class="p-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition" title="保存"><i class="ph ph-check-bold text-xs"></i></button>
-                        <button type="button" onclick="cancelEditAmount()" class="p-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-600 transition" title="キャンセル"><i class="ph ph-x-bold text-xs"></i></button>
+                        <button type="button" onclick="saveEditAmount('${item.id}')" class="inline-flex items-center space-x-0.5 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm" title="保存（Enter）"><i class="ph ph-check text-sm"></i><span>保存</span></button>
+                        <button type="button" onclick="cancelEditAmount()" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold transition" title="キャンセル（Esc）"><i class="ph ph-x text-sm"></i></button>
                        </div>`
                     : `<button type="button" onclick="startEditAmount('${item.id}')" class="group inline-flex items-center justify-end space-x-1 font-bold ${amtCls} hover:underline cursor-pointer" title="クリックして金額を編集">
                         <span>${item.type === 'income' ? '+' : '-'}${formatYen(item.amount)}</span>
