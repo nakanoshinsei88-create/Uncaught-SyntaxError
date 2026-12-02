@@ -783,8 +783,9 @@ function formatDateStr(val) {
 <!-- === [PART 3 ここまで] この真下に PART 4 を貼り付け === -->
 <!-- === [PART 4 ここから] PART 3 の真下に貼り付け === -->
     <script>
-        // --- [初期設定・状態管理・ローカル保存処理] ここから ---
+// --- [初期設定・状態管理・ローカル保存処理] ここから ---
         const STORAGE_KEY = 'my_cashflow_github_v1';
+        const WEEKDAYS_JP = '日,月,火,水,木,金,土'.split(',');
         const CATEGORIES = {
             expense: [
                 { id: 'PayPay', label: 'PayPay引落/チャージ', icon: 'ph-qr-code' },
@@ -811,6 +812,7 @@ function formatDateStr(val) {
             pinCode: '',
             mainTab: 'short',
             simHorizon: 'near',
+            sortOrder: 'asc',
             baseBalance: 300000,
             dangerThreshold: 150000,
             currentType: 'expense',
@@ -831,11 +833,37 @@ function formatDateStr(val) {
             return `${y}-${m}-${d}`;
         }
 
+        function normalizeDateStr(val) {
+            if (!val) return getTodayStr();
+            const str = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+            const parsed = new Date(str);
+            if (!isNaN(parsed.getTime())) {
+                const y = parsed.getFullYear();
+                const m = String(parsed.getMonth() + 1).padStart(2, '0');
+                const d = String(parsed.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            return str;
+        }
+
+        function formatDateJp(dateStr) {
+            const norm = normalizeDateStr(dateStr);
+            const parts = norm.split('-').map(Number);
+            const y = parts.at(0);
+            const m = parts.at(1);
+            const d = parts.at(2);
+            if (!y || !m || !d) return norm;
+            const w = WEEKDAYS_JP.at(new Date(y, m - 1, d).getDay());
+            return `${y}年${m}月${d}日(${w})`;
+        }
+
         function saveLocalBackup() {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify({
                     gasUrl: state.gasUrl,
                     pinCode: state.pinCode,
+                    sortOrder: state.sortOrder,
                     baseBalance: state.baseBalance,
                     dangerThreshold: state.dangerThreshold,
                     simConfig: state.simConfig,
@@ -851,10 +879,13 @@ function formatDateStr(val) {
                 const parsed = JSON.parse(raw);
                 if (typeof parsed.gasUrl === 'string') state.gasUrl = parsed.gasUrl;
                 if (typeof parsed.pinCode === 'string') state.pinCode = parsed.pinCode;
+                if (parsed.sortOrder === 'asc' || parsed.sortOrder === 'desc') state.sortOrder = parsed.sortOrder;
                 if (parsed.baseBalance !== undefined && !isNaN(Number(parsed.baseBalance))) state.baseBalance = Number(parsed.baseBalance);
                 if (parsed.dangerThreshold !== undefined && !isNaN(Number(parsed.dangerThreshold))) state.dangerThreshold = Number(parsed.dangerThreshold);
                 if (parsed.simConfig) state.simConfig = { ...state.simConfig, ...parsed.simConfig };
-                if (Array.isArray(parsed.records)) state.records = parsed.records;
+                if (Array.isArray(parsed.records)) {
+                    state.records = parsed.records.map(r => ({ ...r, date: normalizeDateStr(r.date) }));
+                }
             } catch (e) {}
         }
 
