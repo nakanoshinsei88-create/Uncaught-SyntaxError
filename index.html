@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>預金推移マネージャー｜My Cashflow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web" crossorigin="anonymous"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- [基本デザイン・テーマCSS] ここから --- */
+        :root {
+            --bg-base: #f4f7f4;
+            --surface-card: rgba(255, 255, 255, 0.92);
+            --accent-uguisu: #4a6b53;
+            --accent-uguisu-light: #e7efe9;
+            --accent-uguisu-dark: #35503d;
+            --border-subtle: rgba(74, 107, 83, 0.14);
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+            background-color: var(--bg-base);
+            background-image: radial-gradient(circle at 12% 10%, rgba(167, 201, 174, 0.22) 0%, transparent 42%),
+                              radial-gradient(circle at 88% 90%, rgba(199, 210, 254, 0.18) 0%, transparent 45%);
+            color: #1e293b;
+        }
+        .glass-header {
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .kpi-card {
+            background: var(--surface-card);
+            border: 1px solid var(--border-subtle);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -10px rgba(53, 80, 61, 0.14);
+        }
+        .uguisu-gradient {
+            background: linear-gradient(135deg, #3f6148 0%, #2b4433 100%);
+        }
+        .text-2xs {
+            font-size: 0.6875rem;
+            line-height: 1rem;
+        }
+        .chart-box-main {
+            min-height: 290px;
+        }
+        .chart-box-sim {
+            min-height: 260px;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #eef2ee;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #b8c7bc;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8da694;
+        }
+        /* --- [基本デザイン・テーマCSS] ここまで --- */
+
+        /* === [新規機能追加エリアCSS] 新しいブロックはこの真上に貼り付け === */
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+    <!-- --- [PINロック画面HTML] ここから --- -->
+    <div id="pinLockOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl border border-slate-200 text-center space-y-5">
+            <div class="w-12 h-12 mx-auto rounded-2xl uguisu-gradient text-white flex items-center justify-center shadow-md">
+                <i class="ph ph-lock-key text-2xl"></i>
+            </div>
+            <div>
+                <h2 class="text-base font-bold text-slate-900">パスコードを入力</h2>
+                <p class="text-xs text-slate-500 mt-1">自分専用の家計簿をロック解除します</p>
+            </div>
+            <input type="password" id="pinUnlockInput" maxlength="4" inputmode="numeric" placeholder="••••"
+                onkeyup="if(this.value.length === 4) verifyPinUnlock()"
+                class="w-full text-center tracking-widest text-2xl font-bold py-3 border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            <p id="pinErrorMsg" class="hidden text-xs font-semibold text-rose-600">パスコードが違います</p>
+            <button type="button" onclick="verifyPinUnlock()" class="w-full py-3 rounded-xl uguisu-gradient text-white text-sm font-bold shadow-sm hover:opacity-95 transition">
+                ロックを解除する
+            </button>
+        </div>
+    </div>
+    <!-- --- [PINロック画面HTML] ここまで --- -->
+
+    <!-- --- [ヘッダーHTML] ここから --- -->
+    <header class="glass-header sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl uguisu-gradient flex items-center justify-center text-white shadow-sm">
+                    <i class="ph ph-chart-line-up text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight tracking-tight">預金推移マネージャー</h1>
+                    <p class="text-2xs sm:text-xs text-slate-500">キャッシュフローと未来の残高予測</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <div id="connectionBadge" class="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                    <span id="connectionDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span id="connectionText">ローカル保存モード</span>
+                </div>
+
+                <button id="syncBtn" onclick="syncFromGAS()" class="hidden items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="スプレッドシートから最新データを取得">
+                    <i id="syncIcon" class="ph ph-arrows-clockwise text-base"></i>
+                    <span class="hidden sm:inline">最新取得</span>
+                </button>
+
+                <button onclick="openModal('pinModal')" class="flex items-center justify-center p-2 rounded-xl text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition" title="PINロック設定">
+                    <i id="headerLockIcon" class="ph ph-lock-open text-lg"></i>
+                </button>
+
+                <button onclick="openModal('gasModal')" class="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition shadow-sm">
+                    <i class="ph ph-plugs-connected text-base sm:text-lg"></i>
+                    <span class="hidden sm:inline">スプシ連携</span>
+                </button>
+            </div>
+        </div>
+    </header>
+    <!-- --- [ヘッダーHTML] ここまで --- -->
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- --- [通知トースト・危険水域アラートHTML] ここから --- -->
+        <div id="toast" class="fixed bottom-5 right-5 z-50 flex items-center space-x-3 px-4 py-3 rounded-xl shadow-lg border bg-slate-900 text-white text-sm transition-all duration-300 hidden">
+            <i id="toastIcon" class="ph ph-check-circle text-emerald-400 text-xl"></i>
+            <span id="toastMsg">保存しました</span>
+        </div>
+
+        <div id="dangerAlertBanner" class="hidden bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+            <div class="flex items-start space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+                    <i class="ph ph-warning-octagon text-2xl animate-bounce"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-rose-900">口座残高の危険水域（ショート注意）アラート</h3>
+                    <p id="dangerAlertText" class="text-xs text-rose-700 mt-0.5 leading-relaxed"></p>
+                </div>
+            </div>
+            <button onclick="openModal('balanceModal')" class="px-3 py-1.5 bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold shrink-0 transition">
+                防衛ライン設定を変更
+            </button>
+        </div>
+        <!-- --- [通知トースト・危険水域アラートHTML] ここまで --- -->
+
+        <!-- --- [モード切替タブ・4大KPIカードHTML] ここから --- -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+            <div class="flex space-x-1.5 bg-slate-200/70 p-1 rounded-xl">
+                <button id="tabBtnShort" onclick="switchMainTab('short')" class="flex items-center space-x-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-emerald-800 shadow-sm transition">
+                    <i class="ph ph-calendar-check text-base"></i>
+                    <span>直近の入出金・残高管理</span>
+                </button>
+                <button id="tabBtnFuture" onclick="switchMainTab('future')" class="flex items-center space-x-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition">
+                    <i class="ph ph-shooting-star text-base"></i>
+                    <span>翌月・将来シミュレーター</span>
+                </button>
+            </div>
+            <div class="flex items-center space-x-2 text-xs text-slate-500">
+                <i class="ph ph-shield-warning text-rose-500 text-base"></i>
+                <span>危険水域ライン: <strong id="dangerThresholdBadge" class="text-slate-800">¥150,000</strong></span>
+                <button onclick="openModal('balanceModal')" class="text-emerald-700 hover:underline font-semibold ml-1">変更</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="kpi-card p-4 sm:p-5 rounded-2xl shadow-sm relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">現在の確定残高</span>
+                    <button onclick="openModal('balanceModal')" class="text-xs text-emerald-700 hover:text-emerald-900 font-semibold flex items-center space-x-1 bg-emerald-50 px-2 py-1 rounded-lg transition">
+                        <i class="ph ph-gear"></i>
+                        <span>基準設定</span>
+                    </button>
+                </div>
+                <div class="mt-2 flex items-baseline space-x-1">
+                    <span id="currentBalanceDisplay" class="text-2xl font-extrabold text-slate-900">¥0</span>
+                </div>
+                <p id="baseBalanceSubtext" class="mt-2 text-xs text-slate-500 flex items-center space-x-1"></p>
+            </div>
+
+            <div class="kpi-card p-4 sm:p-5 rounded-2xl shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">今後の予定（未確定）</span>
+                    <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i class="ph ph-calendar-blank text-base"></i>
+                    </span>
+                </div>
+                <div class="mt-2 flex items-baseline space-x-3">
+                    <div>
+                        <span class="text-2xs text-slate-400 block">収入予定</span>
+                        <span id="pendingIncomeDisplay" class="text-sm sm:text-base font-bold text-emerald-600">+¥0</span>
+                    </div>
+                    <div class="h-6 w-px bg-slate-200"></div>
+                    <div>
+                        <span class="text-2xs text-slate-400 block">通常支出予定</span>
+                        <span id="pendingExpenseDisplay" class="text-sm sm:text-base font-bold text-rose-600">-¥0</span>
+                    </div>
+                </div>
+                <p class="mt-2 text-xs text-slate-500">PayPay引落予定や次回給与など</p>
+            </div>
+
+            <div class="kpi-card p-4 sm:p-5 rounded-2xl border-violet-200 shadow-sm relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-violet-700 flex items-center space-x-1">
+                        <i class="ph ph-lock-key-fill"></i>
+                        <span>特別費ブロック</span>
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full text-2xs font-bold bg-violet-100 text-violet-700" id="specialCountBadge">0件の予定</span>
+                </div>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <div>
+                        <span class="text-2xs text-slate-400 block">実質使える安全残高</span>
+                        <span id="safeAvailableBalanceDisplay" class="text-xl sm:text-2xl font-extrabold text-violet-800">¥0</span>
+                    </div>
+                </div>
+                <p id="specialBlockSubtext" class="mt-2 text-xs text-slate-500"></p>
+            </div>
+
+            <div id="projectedCard" class="uguisu-gradient p-4 sm:p-5 rounded-2xl text-white shadow-md transition-all">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-100">予定・特別費込の最終予測</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center">
+                        <i class="ph ph-trend-up text-base"></i>
+                    </span>
+                </div>
+                <div class="mt-2 flex items-baseline space-x-2">
+                    <span id="projectedBalanceDisplay" class="text-2xl font-extrabold">¥0</span>
+                </div>
+                <p id="projectedDiffText" class="mt-2 text-xs text-emerald-100 flex items-center space-x-1"></p>
+            </div>
+        </div>
+        <!-- --- [モード切替タブ・4大KPIカードHTML] ここまで --- -->
+
+<!-- === [PART 1 ここまで] この真下に PART 2 を貼り付け === -->
+<!-- === [PART 2 ここから] PART 1 の真下に貼り付け === -->
+
+        <!-- --- [直近の入出金・残高管理タブHTML] ここから --- -->
+        <div id="shortTermSection" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                <!-- 左2カラム：預金残高推移グラフ -->
+                <div class="lg:col-span-2 kpi-card p-5 rounded-2xl shadow-sm flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                                <i class="ph ph-chart-line text-emerald-700 text-lg"></i>
+                                <span>預金残高の推移イメージ（危険水域ラインつき）</span>
+                            </h2>
+                            <p class="text-xs text-slate-500">赤色の点線は危険水域ライン、紫の点は特別費ブロックです</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-xs">
+                            <span class="flex items-center space-x-1">
+                                <span class="w-2.5 h-2.5 bg-emerald-700 rounded-full inline-block"></span>
+                                <span class="text-slate-600 font-medium">確定</span>
+                            </span>
+                            <span class="flex items-center space-x-1">
+                                <span class="w-2.5 h-2.5 bg-amber-500 rounded-full inline-block"></span>
+                                <span class="text-slate-600 font-medium">予定</span>
+                            </span>
+                            <span class="flex items-center space-x-1">
+                                <span class="w-2.5 h-2.5 bg-violet-600 rounded-full inline-block"></span>
+                                <span class="text-slate-600 font-medium">特別費</span>
+                            </span>
+                            <span class="flex items-center space-x-1">
+                                <span class="w-3 h-0.5 border-b-2 border-dashed border-rose-500 inline-block"></span>
+                                <span class="text-rose-600 font-medium">危険ライン</span>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="relative flex-1 chart-box-main w-full">
+                        <canvas id="balanceChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 右1カラム：クイック登録フォーム -->
+                <div class="kpi-card p-5 rounded-2xl shadow-sm">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2 mb-4">
+                        <i class="ph ph-plus-circle text-emerald-700 text-lg"></i>
+                        <span>入出金・特別費を登録</span>
+                    </h2>
+
+                    <form id="txForm" onsubmit="handleAddTransaction(event)" class="space-y-4">
+                        <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                            <button type="button" id="btnTypeExpense" onclick="setTxType('expense')" class="py-2 rounded-lg text-xs font-bold transition bg-white text-rose-600 shadow-sm">
+                                <i class="ph ph-arrow-down-right mr-0.5"></i>通常支出
+                            </button>
+                            <button type="button" id="btnTypeSpecial" onclick="setTxType('special')" class="py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                                <i class="ph ph-lock-key mr-0.5"></i>特別費
+                            </button>
+                            <button type="button" id="btnTypeIncome" onclick="setTxType('income')" class="py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                                <i class="ph ph-arrow-up-right mr-0.5"></i>収入 (+)
+                            </button>
+                        </div>
+
+                        <div id="specialHelperBanner" class="hidden bg-violet-50 border border-violet-200 rounded-xl p-2.5 text-2xs text-violet-800 leading-relaxed">
+                            旅行・車検・税金・家電などの大型出費を事前に登録しておくと、現在の残高から使ってはいけないお金として別枠確保されます。
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">カテゴリ</label>
+                            <div id="categoryContainer" class="grid grid-cols-2 gap-2"></div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">日付</label>
+                                <input type="date" id="txDate" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">ステータス</label>
+                                <select id="txStatus" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white">
+                                    <option value="confirmed">確定済み</option>
+                                    <option value="planned">予定（未確定）</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">金額 (円)</label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">¥</span>
+                                <input type="number" id="txAmount" placeholder="30000" min="1" required class="w-full pl-8 pr-4 py-2.5 text-base font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 mt-2">
+                                <button type="button" onclick="addQuickAmount(10000)" class="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">+1万</button>
+                                <button type="button" onclick="addQuickAmount(30000)" class="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">+3万</button>
+                                <button type="button" onclick="addQuickAmount(50000)" class="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">+5万</button>
+                                <button type="button" onclick="addQuickAmount(100000)" class="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">+10万</button>
+                                <button type="button" onclick="document.getElementById('txAmount').value = ''" class="px-2 py-1 text-xs text-slate-400 hover:text-slate-600 ml-auto">クリア</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">メモ（任意）</label>
+                            <input type="text" id="txMemo" placeholder="例：PayPay引落、旅行費など" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                        </div>
+
+                        <button type="submit" id="submitBtn" class="w-full py-3 px-4 uguisu-gradient hover:opacity-95 text-white font-bold text-sm rounded-xl shadow-sm transition flex items-center justify-center space-x-2">
+                            <i class="ph ph-check-bold"></i>
+                            <span>リストに追加する</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- お金の動き・予定リスト -->
+            <div class="kpi-card rounded-2xl shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                            <i class="ph ph-list-dashes text-emerald-700 text-lg"></i>
+                            <span>お金の動き・予定リスト</span>
+                        </h2>
+                        <p class="text-xs text-slate-500">危険水域（防衛ライン）を下回る時点は赤色で警告表示されます</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="generateNextMonthRoutine()" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition" title="ベース収支設定をもとに翌月の給料・PayPay・現金引出予定を一括追加します">
+                            <i class="ph ph-magic-wand text-sm"></i>
+                            <span>翌月の基本予定を一括作成</span>
+                        </button>
+
+                        <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                            <button onclick="setFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition">すべて</button>
+                            <button onclick="setFilter('planned')" id="filter-planned" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">予定のみ</button>
+                            <button onclick="setFilter('special')" id="filter-special" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">特別費</button>
+                            <button onclick="setFilter('confirmed')" id="filter-confirmed" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">確定のみ</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-2xs font-bold uppercase tracking-wider text-slate-400 bg-slate-50/70">
+                                <th class="py-3 px-4">ステータス</th>
+                                <th class="py-3 px-4">日付</th>
+                                <th class="py-3 px-4">カテゴリ・内容</th>
+                                <th class="py-3 px-4 text-right">金額</th>
+                                <th class="py-3 px-4 text-right">時点残高予測</th>
+                                <th class="py-3 px-4 text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="txTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <!-- --- [直近の入出金・残高管理タブHTML] ここまで --- -->
+
+<!-- === [PART 2 ここまで] この真下に PART 3 を貼り付け === -->
+<!-- === [PART 3 ここから] PART 2 の真下に貼り付け === -->
+
+        <!-- --- [翌月・将来シミュレータータブHTML] ここから --- -->
+        <div id="futureSimulatorSection" class="hidden space-y-6">
+            <div class="kpi-card p-4 rounded-2xl shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center space-x-2">
+                        <i class="ph ph-compass text-emerald-700 text-lg"></i>
+                        <span>シミュレーション期間モードの切り替え</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">翌月から3ヶ月後の直近予測と、半年から3年後の長期予測を切り替えられます</p>
+                </div>
+                <div class="flex bg-slate-100 p-1 rounded-xl shrink-0 self-stretch sm:self-auto">
+                    <button id="simHorizonNearBtn" onclick="setSimHorizon('near')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition flex items-center justify-center space-x-1.5">
+                        <i class="ph ph-calendar-plus text-sm"></i>
+                        <span>直近・翌月モード</span>
+                    </button>
+                    <button id="simHorizonLongBtn" onclick="setSimHorizon('long')" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center space-x-1.5">
+                        <i class="ph ph-trend-up text-sm"></i>
+                        <span>長期モード（半年〜3年）</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="kpi-card p-5 rounded-2xl shadow-sm space-y-5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                                <i class="ph ph-sliders-horizontal text-emerald-700 text-lg"></i>
+                                <span>毎月のベース収支</span>
+                            </h2>
+                            <p class="text-xs text-slate-500">平均値と来月の増減をスライダーで試せます</p>
+                        </div>
+                        <button onclick="autoEstimateBaseFromRecords()" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-2xs font-bold transition shrink-0">
+                            リストから自動反映
+                        </button>
+                    </div>
+
+                    <div class="space-y-3.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">毎月の平均手取り収入（給料など）</label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600 font-bold">¥</span>
+                                <input type="number" id="simMonthlyIncome" oninput="updateFutureSimulation()" step="5000" class="w-full pl-8 pr-4 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">毎月の平均支出（PayPay＋現金＋固定費）</label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-rose-600 font-bold">¥</span>
+                                <input type="number" id="simMonthlyExpense" oninput="updateFutureSimulation()" step="5000" class="w-full pl-8 pr-4 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">ボーナス純増（年額）</label>
+                                <input type="number" id="simYearlyBonus" oninput="updateFutureSimulation()" step="10000" class="w-full px-3 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">年間の特別費予算</label>
+                                <input type="number" id="simYearlySpecial" oninput="updateFutureSimulation()" step="10000" class="w-full px-3 py-2 text-sm font-bold border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-600">毎月のベース貯金ペース</span>
+                            <span id="simMonthlyNetDisplay" class="text-base font-bold text-emerald-700">+¥0 / 月</span>
+                        </div>
+
+                        <div id="nearTermAdjustBox" class="p-4 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-bold text-amber-950 flex items-center space-x-1">
+                                    <i class="ph ph-lightning text-amber-600"></i>
+                                    <span>来月の出費・PayPay変動テスト</span>
+                                </label>
+                                <span id="simNextMonthVarLabel" class="text-xs font-extrabold text-amber-800 bg-white px-2 py-0.5 rounded-md border border-amber-200">±¥0</span>
+                            </div>
+                            <p class="text-2xs text-amber-800 leading-relaxed">
+                                来月の出費増減を動かして、翌月末の推定残高をチェックできます。
+                            </p>
+                            <input type="range" id="simNextMonthVarSlider" min="-50000" max="100000" step="5000" value="0" oninput="updateFutureSimulation()" class="w-full accent-amber-600 cursor-pointer">
+                            <div class="flex justify-between text-2xs text-amber-700 font-medium">
+                                <span>-5万</span>
+                                <span>±0</span>
+                                <span>+5万</span>
+                                <span>+10万</span>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-bold text-emerald-950 flex items-center space-x-1">
+                                    <i class="ph ph-sparkle text-emerald-700"></i>
+                                    <span>毎月継続して節約・増収できたら？</span>
+                                </label>
+                                <span id="simExtraLabel" class="text-xs font-extrabold text-emerald-800 bg-white px-2 py-0.5 rounded-md border border-emerald-200">+¥0 / 月</span>
+                            </div>
+                            <input type="range" id="simExtraSlider" min="0" max="50000" step="5000" value="0" oninput="updateFutureSimulation()" class="w-full accent-emerald-700 cursor-pointer">
+                            <div class="flex justify-between text-2xs text-emerald-700 font-medium">
+                                <span>現状維持</span>
+                                <span>+1.5万</span>
+                                <span>+3万</span>
+                                <span>+5万</span>
+                            </div>
+                        </div>
+
+                        <button onclick="saveSimulatorSettings()" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition flex items-center justify-center space-x-1.5">
+                            <i class="ph ph-floppy-disk"></i>
+                            <span>このベース設定を保存する</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 space-y-5 flex flex-col">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="kpi-card p-4 rounded-2xl shadow-sm">
+                            <span id="projCard1Title" class="text-xs font-bold text-slate-400">今月末（予定反映後）</span>
+                            <div id="proj6mDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">¥0</div>
+                            <div id="proj6mDiff" class="text-xs font-semibold text-emerald-600 mt-1">現在より +¥0</div>
+                        </div>
+                        <div class="kpi-card p-4 rounded-2xl border-2 border-emerald-300 shadow-sm">
+                            <span id="projCard2Title" class="text-xs font-bold text-emerald-700">翌月末の推定預金</span>
+                            <div id="proj1yDisplay" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">¥0</div>
+                            <div id="proj1yDiff" class="text-xs font-semibold text-emerald-600 mt-1">現在より +¥0</div>
+                        </div>
+                        <div class="uguisu-gradient p-4 rounded-2xl text-white shadow-sm">
+                            <span id="projCard3Title" class="text-xs font-bold text-emerald-100">3ヶ月後の推定預金</span>
+                            <div id="proj3yDisplay" class="text-xl sm:text-2xl font-extrabold mt-1">¥0</div>
+                            <div id="proj3yDiff" class="text-xs font-semibold text-emerald-100 mt-1">現在より +¥0</div>
+                        </div>
+                    </div>
+
+                    <div id="nextMonthBreakdownBox" class="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2 py-0.5 rounded-md bg-emerald-700 text-white text-2xs font-bold">翌月内訳</span>
+                                <h4 id="nextMonthBreakdownTitle" class="text-xs font-bold text-slate-800">来月の推定キャッシュフロー計算式</h4>
+                            </div>
+                            <p id="nextMonthBreakdownText" class="text-xs text-slate-600 leading-relaxed"></p>
+                        </div>
+                        <button onclick="generateNextMonthRoutine(); switchMainTab('short');" class="px-3 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold shrink-0 transition flex items-center space-x-1">
+                            <i class="ph ph-calendar-check"></i>
+                            <span>翌月予定を日別リストへ反映</span>
+                        </button>
+                    </div>
+
+                    <div class="kpi-card p-5 rounded-2xl shadow-sm flex-1 flex flex-col">
+                        <div class="mb-4">
+                            <h3 id="simChartTitle" class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                                <i class="ph ph-trend-up text-emerald-700 text-lg"></i>
+                                <span>預金推移シミュレーション</span>
+                            </h3>
+                            <p id="simChartSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+                        </div>
+                        <div class="relative flex-1 chart-box-sim w-full">
+                            <canvas id="futureChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- --- [翌月・将来シミュレータータブHTML] ここまで --- -->
+
+        <!-- === [新規機能追加エリアHTML] 新しいブロックはこの真上に貼り付け === -->
+    </main>
+
+    <!-- --- [各種設定モーダルHTML] ここから --- -->
+    <!-- 基準残高・危険水域設定モーダル -->
+    <div id="balanceModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">基準残高 ＆ 危険水域アラートの設定</h3>
+                <button onclick="closeModal('balanceModal')" class="text-slate-400 hover:text-slate-600">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">スタート基準残高 (円)</label>
+                    <p class="text-2xs text-slate-500 mb-1.5">記録を開始する時点の銀行口座の初期残高です。</p>
+                    <input type="number" id="baseBalanceInput" class="w-full px-3.5 py-2 text-base font-bold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                </div>
+                <div class="pt-2 border-t border-slate-100">
+                    <label class="block text-xs font-semibold text-rose-700 mb-1">口座残高の危険水域ライン (円)</label>
+                    <p class="text-2xs text-slate-500 mb-1.5">予定を含めた残高がこの金額を下回る日があると警告でお知らせします。</p>
+                    <input type="number" id="dangerThresholdInput" step="10000" class="w-full px-3.5 py-2 text-base font-bold border border-rose-200 bg-rose-50/30 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500">
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2 pt-2">
+                <button onclick="closeModal('balanceModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">キャンセル</button>
+                <button onclick="saveBaseBalance()" class="px-4 py-2 rounded-xl text-xs font-semibold uguisu-gradient text-white">保存する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4桁PINロック設定モーダル -->
+    <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 flex items-center space-x-2">
+                    <i class="ph ph-lock-key text-emerald-700 text-lg"></i>
+                    <span>簡易PINロック設定</span>
+                </h3>
+                <button onclick="closeModal('pinModal')" class="text-slate-400 hover:text-slate-600">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                4桁の数字を設定すると、この端末でアプリを開いた際にパスコード入力が必要になります（空欄にして保存するとロックを解除できます）。
+            </p>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">4桁のパスコード（数字）</label>
+                <input type="password" id="pinSettingInput" maxlength="4" inputmode="numeric" placeholder="例：1234（空欄でオフ）" class="w-full px-3.5 py-2.5 text-center tracking-widest text-lg font-bold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            </div>
+            <div class="flex justify-end space-x-2 pt-2">
+                <button onclick="closeModal('pinModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">キャンセル</button>
+                <button onclick="savePinSetting()" class="px-4 py-2 rounded-xl text-xs font-semibold uguisu-gradient text-white">設定を保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAS・スプレッドシート連携設定モーダル -->
+    <div id="gasModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full flex flex-col shadow-xl border border-slate-200 overflow-hidden" style="max-height: 90vh;">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <i class="ph ph-google-logo text-emerald-600 text-xl"></i>
+                    <h3 class="text-base font-bold text-slate-900">Googleスプレッドシート ＆ GAS連携設定</h3>
+                </div>
+                <button onclick="closeModal('gasModal')" class="text-slate-400 hover:text-slate-600">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 text-sm">
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-3">
+                    <label class="block text-xs font-bold text-emerald-950">
+                        1. GASのWebアプリURL（デプロイURL）を入力
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/xxxxxx/exec" class="flex-1 px-3.5 py-2 text-xs bg-white border border-emerald-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                        <button onclick="saveGasUrl()" class="px-4 py-2 uguisu-gradient text-white text-xs font-bold rounded-xl transition shrink-0">
+                            URLを保存して連携
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-2xs text-emerald-800">
+                        <span>※URLはGitHubには公開されず、この端末のブラウザ内にのみ安全に保存されます。</span>
+                        <button onclick="pushAllToGAS()" id="pushAllBtn" class="underline font-bold hover:text-emerald-950">現在のデータをすべてスプシへ送信</button>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">2. スプレッドシート連携手順（新規作成時のみ）</h4>
+                    <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-600 leading-relaxed">
+                        <li>新規のGoogleスプレッドシートを開き、メニューの「拡張機能」＞「Apps Script」を開きます。</li>
+                        <li>下の「GASコードをコピー」で貼り付けて保存し、<code>setupSpreadsheet</code> を1回だけ実行します。</li>
+                        <li>右上の「デプロイ」＞「新しいデプロイ」＞種類「ウェブアプリ」＞アクセスできるユーザー「全員」で発行したURLを上の欄に貼れば完了です。</li>
+                    </ol>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-700">スプレッドシート連携用 GASコード</span>
+                        <button onclick="copyGasCode()" class="flex items-center space-x-1 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-medium transition">
+                            <i class="ph ph-copy"></i>
+                            <span id="copyBtnText">GASコードをコピー</span>
+                        </button>
+                    </div>
+                    <pre id="gasCodeBlock" class="bg-slate-900 text-slate-100 p-4 rounded-xl text-2xs font-mono overflow-x-auto leading-relaxed select-all">// 初回に1回だけ setupSpreadsheet を選択して実行してください
+function setupSpreadsheet() {
+  getOrCreateSheet(true);
+}
+
+function doGet(e) {
+  const sheet = getOrCreateSheet(false);
+  const lastRow = sheet.getLastRow();
+  const baseVal = sheet.getRange('C2').getValue();
+  const dangerVal = sheet.getRange('C3').getValue();
+  const baseBalance = (baseVal !== '' &amp;&amp; baseVal !== null) ? Number(baseVal) : 450000;
+  const dangerThreshold = (dangerVal !== '' &amp;&amp; dangerVal !== null) ? Number(dangerVal) : 150000;
+  const simConfigStr = sheet.getRange('I2').getValue();
+  let simConfig = null;
+  try { if (simConfigStr) simConfig = JSON.parse(simConfigStr); } catch(err) {}
+
+  let records = [];
+  if (lastRow &gt;= 6) {
+    const data = sheet.getRange(6, 1, lastRow - 5, 7).getValues();
+    records = data.map(row =&gt; {
+      const [id, dateVal, typeJa, category, amount, statusJa, memo] = row;
+      if (id === '' || id === null) return null;
+      return {
+        id: String(id),
+        date: formatDateStr(dateVal),
+        type: typeJa === '収入' ? 'income' : (typeJa === '特別費' ? 'special' : 'expense'),
+        category: category,
+        amount: Number(amount),
+        status: statusJa === '確定' ? 'confirmed' : 'planned',
+        memo: memo || ''
+      };
+    }).filter(Boolean);
+  }
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'ok', baseBalance, dangerThreshold, simConfig, records
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const params = JSON.parse(e.postData.contents);
+  const sheet = getOrCreateSheet(false);
+
+  if (params.baseBalance !== undefined) sheet.getRange('C2').setValue(Number(params.baseBalance));
+  if (params.dangerThreshold !== undefined) sheet.getRange('C3').setValue(Number(params.dangerThreshold));
+  if (params.simConfig !== undefined) sheet.getRange('I2').setValue(JSON.stringify(params.simConfig));
+
+  if (Array.isArray(params.records)) {
+    const lastRow = sheet.getLastRow();
+    if (lastRow &gt;= 6) {
+      sheet.getRange(6, 1, lastRow - 5, 8).clearContent();
+    }
+    const sorted = params.records.sort((a, b) =&gt; String(a.date).localeCompare(String(b.date)));
+    sorted.forEach((r, idx) =&gt; {
+      const rowNum = 6 + idx;
+      const typeJa = r.type === 'income' ? '収入' : (r.type === 'special' ? '特別費' : '支出');
+      const statusJa = r.status === 'confirmed' ? '確定' : '予定';
+      const prevCell = idx === 0 ? 'C2' : `H${rowNum - 1}`;
+      const formula = `=IF(E${rowNum}="","", ${prevCell} + IF(C${rowNum}="収入", E${rowNum}, -E${rowNum}))`;
+      sheet.getRange(rowNum, 1, 1, 8).setValues([[
+        r.id, r.date, typeJa, r.category, Number(r.amount), statusJa, r.memo, formula
+      ]]);
+    });
+    if (sorted.length &gt; 0) {
+      sheet.getRange(6, 5, sorted.length, 1).setNumberFormat('¥#,##0');
+      sheet.getRange(6, 8, sorted.length, 1).setNumberFormat('¥#,##0');
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getOrCreateSheet(insertSample) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName('預金推移シート');
+  if (!sheet) {
+    sheet = ss.insertSheet('預金推移シート');
+    sheet.getRange('B2').setValue('初期基準残高').setFontWeight('bold').setBackground('#e7efe9');
+    sheet.getRange('C2').setValue(450000).setNumberFormat('¥#,##0').setFontWeight('bold');
+    sheet.getRange('B3').setValue('危険水域ライン').setFontWeight('bold').setBackground('#ffe4e6');
+    sheet.getRange('C3').setValue(150000).setNumberFormat('¥#,##0').setFontWeight('bold');
+    sheet.getRange('D2').setValue('現在の確定残高').setFontWeight('bold').setBackground('#dcfce7');
+    sheet.getRange('E2').setFormula('=C2+SUMIFS(E6:E,C6:C,"収入",F6:F,"確定")-SUMIFS(E6:E,C6:C,"&lt;&gt;収入",F6:F,"確定")').setNumberFormat('¥#,##0').setFontWeight('bold');
+    sheet.getRange('D3').setValue('特別費ブロック後の安全残高').setFontWeight('bold').setBackground('#f3e8ff');
+    sheet.getRange('E3').setFormula('=E2-SUMIFS(E6:E,C6:C,"特別費",F6:F,"予定")').setNumberFormat('¥#,##0').setFontWeight('bold');
+    sheet.getRange('F2').setValue('最終予測残高（予定込）').setFontWeight('bold').setBackground('#fef3c7');
+    sheet.getRange('G2').setFormula('=C2+SUMIFS(E6:E,C6:C,"収入")-SUMIFS(E6:E,C6:C,"&lt;&gt;収入")').setNumberFormat('¥#,##0').setFontWeight('bold');
+    const headers = [['ID(自動)', '日付', '収支区分', 'カテゴリ', '金額', 'ステータス', 'メモ', '時点残高(自動計算)']];
+    sheet.getRange('A5:H5').setValues(headers).setBackground('#35503d').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center');
+    sheet.setFrozenRows(5);
+  }
+  return sheet;
+}
+
+function formatDateStr(val) {
+  if (val instanceof Date) return Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(val);
+}</pre>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+                <button onclick="closeModal('gasModal')" class="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800">閉じる</button>
+            </div>
+        </div>
+    </div>
+    <!-- --- [各種設定モーダルHTML] ここまで --- -->
+
+<!-- === [PART 3 ここまで] この真下に PART 4 を貼り付け === -->
+<!-- === [PART 4 ここから] PART 3 の真下に貼り付け === -->
+    <script>
+        // --- [初期設定・状態管理・ローカル保存処理] ここから ---
+        const STORAGE_KEY = 'my_cashflow_github_v1';
+        const CATEGORIES = {
+            expense: [
+                { id: 'PayPay', label: 'PayPay引落/チャージ', icon: 'ph-qr-code' },
+                { id: '現金引出', label: '現金引き出し', icon: 'ph-money' },
+                { id: 'クレカ・固定費', label: 'クレカ・固定費引落', icon: 'ph-credit-card' },
+                { id: 'その他引落', label: 'その他引き落とし', icon: 'ph-arrow-circle-down' }
+            ],
+            special: [
+                { id: '旅行・レジャー', label: '旅行・帰省・イベント', icon: 'ph-airplane-tilt' },
+                { id: '税金・車検・更新', label: '税金・車検・更新料', icon: 'ph-file-text' },
+                { id: '家電・大型出費', label: '家電・家具・大型買物', icon: 'ph-television' },
+                { id: '冠婚葬祭・医療', label: '冠婚葬祭・医療・予備', icon: 'ph-first-aid-kit' }
+            ],
+            income: [
+                { id: '給料', label: 'お給料', icon: 'ph-coins' },
+                { id: 'ボーナス', label: 'ボーナス', icon: 'ph-gift' },
+                { id: '臨時収入', label: '臨時収入・入金', icon: 'ph-sparkle' },
+                { id: 'その他収入', label: 'その他入金', icon: 'ph-arrow-circle-up' }
+            ]
+        };
+
+        let state = {
+            gasUrl: '',
+            pinCode: '',
+            mainTab: 'short',
+            simHorizon: 'near',
+            baseBalance: 300000,
+            dangerThreshold: 150000,
+            currentType: 'expense',
+            selectedCategory: 'PayPay',
+            filter: 'all',
+            simConfig: { monthlyIncome: 250000, monthlyExpense: 180000, yearlyBonus: 400000, yearlySpecial: 200000 },
+            records: []
+        };
+
+        let chartInstance = null;
+        let futureChartInstance = null;
+
+        function getTodayStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function saveLocalBackup() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    gasUrl: state.gasUrl,
+                    pinCode: state.pinCode,
+                    baseBalance: state.baseBalance,
+                    dangerThreshold: state.dangerThreshold,
+                    simConfig: state.simConfig,
+                    records: state.records
+                }));
+            } catch (e) {}
+        }
+
+        function loadLocalBackup() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (typeof parsed.gasUrl === 'string') state.gasUrl = parsed.gasUrl;
+                if (typeof parsed.pinCode === 'string') state.pinCode = parsed.pinCode;
+                if (parsed.baseBalance !== undefined && !isNaN(Number(parsed.baseBalance))) state.baseBalance = Number(parsed.baseBalance);
+                if (parsed.dangerThreshold !== undefined && !isNaN(Number(parsed.dangerThreshold))) state.dangerThreshold = Number(parsed.dangerThreshold);
+                if (parsed.simConfig) state.simConfig = { ...state.simConfig, ...parsed.simConfig };
+                if (Array.isArray(parsed.records)) state.records = parsed.records;
+            } catch (e) {}
+        }
+
+        window.onload = async function() {
+            loadLocalBackup();
+            document.getElementById('txDate').value = getTodayStr();
+            updateLockIcon();
+            if (state.pinCode) {
+                document.getElementById('pinLockOverlay').classList.remove('hidden');
+                document.getElementById('pinUnlockInput').focus();
+            }
+            initSimulatorInputs();
+            renderCategoryButtons();
+            updateConnectionBadge();
+            refreshUI();
+            if (state.gasUrl) await syncFromGAS();
+        };
+
+        function formatYen(num) {
+            return (num < 0 ? '-¥' : '¥') + Math.abs(Math.round(num)).toLocaleString('ja-JP');
+        }
+        // --- [初期設定・状態管理・ローカル保存処理] ここまで ---
+
+        // --- [PINロック制御処理] ここから ---
+        function updateLockIcon() {
+            const icon = document.getElementById('headerLockIcon');
+            if (!icon) return;
+            icon.className = state.pinCode ? 'ph ph-lock-key-fill text-lg text-emerald-700' : 'ph ph-lock-open text-lg';
+        }
+
+        function verifyPinUnlock() {
+            const input = document.getElementById('pinUnlockInput');
+            const err = document.getElementById('pinErrorMsg');
+            if (input.value === state.pinCode) {
+                document.getElementById('pinLockOverlay').classList.add('hidden');
+                input.value = '';
+                err.classList.add('hidden');
+            } else {
+                err.classList.remove('hidden');
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        function savePinSetting() {
+            const val = document.getElementById('pinSettingInput').value.trim();
+            if (val !== '' && !/^\d{4}$/.test(val)) {
+                showToast('パスコードは4桁の半角数字で入力してください', true);
+                return;
+            }
+            state.pinCode = val;
+            saveLocalBackup();
+            updateLockIcon();
+            closeModal('pinModal');
+            showToast(val ? '4桁のPINロックを設定しました' : 'PINロックを解除しました');
+        }
+        // --- [PINロック制御処理] ここまで ---
+
+        // --- [タブ切替・入力フォーム・残高計算処理] ここから ---
+        function switchMainTab(tab) {
+            state.mainTab = tab;
+            const isShort = tab === 'short';
+            document.getElementById('shortTermSection').classList.toggle('hidden', !isShort);
+            document.getElementById('futureSimulatorSection').classList.toggle('hidden', isShort);
+            const activeCls = 'flex items-center space-x-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-emerald-800 shadow-sm transition';
+            const idleCls = 'flex items-center space-x-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+            document.getElementById('tabBtnShort').className = isShort ? activeCls : idleCls;
+            document.getElementById('tabBtnFuture').className = isShort ? idleCls : activeCls;
+            if (isShort) refreshUI();
+            else updateFutureSimulation();
+        }
+
+        function setTxType(type) {
+            state.currentType = type;
+            const idle = 'py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+            document.getElementById('btnTypeExpense').className = type === 'expense' ? 'py-2 rounded-lg text-xs font-bold transition bg-white text-rose-600 shadow-sm' : idle;
+            document.getElementById('btnTypeSpecial').className = type === 'special' ? 'py-2 rounded-lg text-xs font-bold transition bg-white text-violet-700 shadow-sm' : idle;
+            document.getElementById('btnTypeIncome').className = type === 'income' ? 'py-2 rounded-lg text-xs font-bold transition bg-white text-emerald-600 shadow-sm' : idle;
+            document.getElementById('specialHelperBanner').classList.toggle('hidden', type !== 'special');
+            state.selectedCategory = CATEGORIES[type].at(0).id;
+            if (type !== 'income') document.getElementById('txStatus').value = 'planned';
+            renderCategoryButtons();
+        }
+
+        function renderCategoryButtons() {
+            const container = document.getElementById('categoryContainer');
+            container.innerHTML = CATEGORIES[state.currentType].map(cat => {
+                const active = state.selectedCategory === cat.id
+                    ? 'ring-2 ring-emerald-700 bg-emerald-50/80 text-emerald-950 border-emerald-300 font-bold'
+                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 font-medium';
+                return `<button type="button" onclick="selectCategory('${cat.id}')" class="flex items-center space-x-2 px-3 py-2 rounded-xl border text-xs transition text-left ${active}"><i class="ph ${cat.icon} text-base shrink-0"></i><span class="truncate">${cat.label}</span></button>`;
+            }).join('');
+        }
+
+        function selectCategory(id) {
+            state.selectedCategory = id;
+            renderCategoryButtons();
+        }
+
+        function addQuickAmount(val) {
+            const input = document.getElementById('txAmount');
+            input.value = (Number(input.value) || 0) + val;
+        }
+
+        function getSortedWithRunningBalance() {
+            const sorted = [...state.records].sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                if (a.status !== b.status) return a.status === 'confirmed' ? -1 : 1;
+                return 0;
+            });
+            let running = state.baseBalance;
+            return sorted.map(item => {
+                const delta = item.type === 'income' ? item.amount : -item.amount;
+                running += delta;
+                return { ...item, delta, runningBalance: running, isDanger: running < state.dangerThreshold };
+            });
+        }
+
+        function refreshUI() {
+            const calculated = getSortedWithRunningBalance();
+            let confirmed = state.baseBalance, pendInc = 0, pendExp = 0, pendSpc = 0, spcCount = 0;
+            let minBal = state.baseBalance, firstDanger = null;
+
+            calculated.forEach(r => {
+                if (r.runningBalance < minBal) minBal = r.runningBalance;
+                if (r.isDanger && !firstDanger) firstDanger = r;
+                if (r.status === 'confirmed') confirmed += r.delta;
+                else if (r.type === 'income') pendInc += r.amount;
+                else if (r.type === 'special') { pendSpc += r.amount; spcCount++; }
+                else pendExp += r.amount;
+            });
+
+            document.getElementById('currentBalanceDisplay').textContent = formatYen(confirmed);
+            document.getElementById('baseBalanceSubtext').innerHTML = `<i class="ph ph-bank text-emerald-700"></i><span>初期基準額: ${formatYen(state.baseBalance)}</span>`;
+            document.getElementById('pendingIncomeDisplay').textContent = '+' + formatYen(pendInc);
+            document.getElementById('pendingExpenseDisplay').textContent = '-' + formatYen(pendExp);
+            document.getElementById('safeAvailableBalanceDisplay').textContent = formatYen(confirmed - pendSpc);
+            document.getElementById('specialCountBadge').textContent = `${spcCount}件の予定`;
+            document.getElementById('specialBlockSubtext').innerHTML = `大型出費予定: <strong class="text-violet-700">-${formatYen(pendSpc)}</strong> を確保済`;
+            document.getElementById('projectedBalanceDisplay').textContent = formatYen(confirmed + pendInc - pendExp - pendSpc);
+            document.getElementById('projectedDiffText').innerHTML = `<span>期間内の最低残高予測: <strong>${formatYen(minBal)}</strong></span>`;
+            document.getElementById('dangerThresholdBadge').textContent = formatYen(state.dangerThreshold);
+
+            const alertBanner = document.getElementById('dangerAlertBanner');
+            if (firstDanger) {
+                alertBanner.classList.remove('hidden');
+                document.getElementById('dangerAlertText').innerHTML = `<b>${firstDanger.date}</b> の「${firstDanger.category}（${formatYen(firstDanger.amount)}）」の時点で、残高が <b>${formatYen(firstDanger.runningBalance)}</b> となり、危険水域ライン（${formatYen(state.dangerThreshold)}）を下回る予測です。`;
+            } else {
+                alertBanner.classList.add('hidden');
+            }
+
+            renderTable(calculated);
+            renderChart(calculated);
+            if (state.mainTab === 'future') updateFutureSimulation();
+        }
+        // --- [タブ切替・入力フォーム・残高計算処理] ここまで ---
+
+        // --- [一覧テーブル・メイングラフ描画処理] ここから ---
+        function renderTable(list) {
+            const tbody = document.getElementById('txTableBody');
+            const filtered = list.filter(i => state.filter === 'all' ? true : (state.filter === 'special' ? i.type === 'special' : i.status === state.filter));
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-xs text-slate-400">データがありません。右のフォームから登録するか、スプシ連携で読み込んでください。</td></tr>';
+                return;
+            }
+            tbody.innerHTML = filtered.map(item => {
+                const statusBtn = item.status === 'confirmed'
+                    ? `<button onclick="toggleStatus('${item.id}')" class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"><i class="ph ph-check-circle-fill"></i><span>確定</span></button>`
+                    : `<button onclick="toggleStatus('${item.id}')" class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition"><i class="ph ph-clock"></i><span>予定</span></button>`;
+                const spcTag = item.type === 'special' ? '<span class="ml-1.5 px-2 py-0.5 rounded-md text-2xs font-bold bg-violet-100 text-violet-700 border border-violet-200">特別費</span>' : '';
+                const amtCls = item.type === 'income' ? 'text-emerald-600' : (item.type === 'special' ? 'text-violet-700' : 'text-rose-600');
+                const rowBg = item.isDanger ? 'bg-rose-50/70 hover:bg-rose-100/60' : (item.type === 'special' ? 'bg-violet-50/30 hover:bg-violet-50/60' : 'hover:bg-slate-50');
+                const balHtml = item.isDanger ? `<span class="inline-flex items-center space-x-1 text-rose-600 font-extrabold"><i class="ph ph-warning-fill"></i><span>${formatYen(item.runningBalance)}</span></span>` : `<span class="font-bold text-slate-800">${formatYen(item.runningBalance)}</span>`;
+                return `<tr class="${rowBg} transition"><td class="py-3 px-4 whitespace-nowrap">${statusBtn}</td><td class="py-3 px-4 whitespace-nowrap text-xs font-semibold text-slate-600">${item.date}</td><td class="py-3 px-4"><div class="flex items-center"><span class="font-bold text-slate-800 text-xs sm:text-sm">${item.category}</span>${spcTag}</div>${item.memo ? `<p class="text-xs text-slate-500 mt-0.5">${item.memo}</p>` : ''}</td><td class="py-3 px-4 whitespace-nowrap text-right font-bold ${amtCls}">${item.type === 'income' ? '+' : '-'}${formatYen(item.amount)}</td><td class="py-3 px-4 whitespace-nowrap text-right text-xs sm:text-sm">${balHtml}</td><td class="py-3 px-4 whitespace-nowrap text-center"><button onclick="deleteRecord('${item.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="削除"><i class="ph ph-trash text-base"></i></button></td></tr>`;
+            }).join('');
+        }
+
+        function renderChart(list) {
+            const ctx = document.getElementById('balanceChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            const labels = ['開始基準', ...list.map(i => `${i.date.slice(5)} (${i.category})`)];
+            const dataPoints = [state.baseBalance, ...list.map(i => i.runningBalance)];
+            const pointColors = ['#35503d', ...list.map(i => i.isDanger ? '#e11d48' : (i.type === 'special' ? '#7c3aed' : (i.status === 'confirmed' ? '#35503d' : '#f59e0b')))];
+            const plannedDash = '6,4'.split(',').map(Number);
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: '預金残高推移',
+                            data: dataPoints,
+                            borderColor: '#35503d',
+                            backgroundColor: 'rgba(74, 107, 83, 0.09)',
+                            borderWidth: 3,
+                            pointBackgroundColor: pointColors,
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 2,
+                            pointRadius: 5,
+                            tension: 0.25,
+                            fill: true,
+                            segment: {
+                                borderDash: c => (c.p1DataIndex > 0 && list.at(c.p1DataIndex - 1)?.status === 'planned') ? plannedDash : undefined,
+                                borderColor: c => {
+                                    const item = c.p1DataIndex > 0 ? list.at(c.p1DataIndex - 1) : null;
+                                    if (!item) return '#35503d';
+                                    if (item.isDanger) return '#e11d48';
+                                    if (item.type === 'special') return '#7c3aed';
+                                    return item.status === 'planned' ? '#f59e0b' : '#35503d';
+                                }
+                            }
+                        },
+                        { label: '危険水域ライン', data: labels.map(() => state.dangerThreshold), borderColor: '#f43f5e', borderWidth: 2, borderDash: Array(2).fill(4), pointRadius: 0, fill: false }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0f172a', padding: 12, callbacks: { label: c => `${c.dataset.label}: ${formatYen(c.raw)}` } } },
+                    scales: { y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 }, callback: v => '¥' + Math.round(v / 10000) + '万' } }, x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 35 } } }
+                }
+            });
+        }
+        // --- [一覧テーブル・メイングラフ描画処理] ここまで ---
+
+        // --- [翌月・将来シミュレーター処理] ここから ---
+        function setSimHorizon(horizon) {
+            state.simHorizon = horizon;
+            const isNear = horizon === 'near';
+            const act = 'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition flex items-center justify-center space-x-1.5';
+            const idl = 'flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center space-x-1.5';
+            document.getElementById('simHorizonNearBtn').className = isNear ? act : idl;
+            document.getElementById('simHorizonLongBtn').className = isNear ? idl : act;
+            document.getElementById('nearTermAdjustBox').classList.toggle('hidden', !isNear);
+            document.getElementById('nextMonthBreakdownBox').classList.toggle('hidden', !isNear);
+            updateFutureSimulation();
+        }
+
+        function initSimulatorInputs() {
+            document.getElementById('simMonthlyIncome').value = state.simConfig.monthlyIncome;
+            document.getElementById('simMonthlyExpense').value = state.simConfig.monthlyExpense;
+            document.getElementById('simYearlyBonus').value = state.simConfig.yearlyBonus;
+            document.getElementById('simYearlySpecial').value = state.simConfig.yearlySpecial;
+        }
+
+        function autoEstimateBaseFromRecords() {
+            let inc = 0, exp = 0, spc = 0;
+            state.records.forEach(r => { if (r.type === 'income') inc += r.amount; else if (r.type === 'special') spc += r.amount; else exp += r.amount; });
+            if (inc > 0) document.getElementById('simMonthlyIncome').value = inc;
+            if (exp > 0) document.getElementById('simMonthlyExpense').value = Math.min(exp, 250000);
+            if (spc > 0) document.getElementById('simYearlySpecial').value = spc * 2;
+            updateFutureSimulation();
+            showToast('登録データから毎月の収支目安を反映しました');
+        }
+
+        function updateFutureSimulation() {
+            const monthlyInc = Number(document.getElementById('simMonthlyIncome').value) || 0;
+            const monthlyExp = Number(document.getElementById('simMonthlyExpense').value) || 0;
+            const yearlyBonus = Number(document.getElementById('simYearlyBonus').value) || 0;
+            const yearlySpecial = Number(document.getElementById('simYearlySpecial').value) || 0;
+            const extraSavings = Number(document.getElementById('simExtraSlider').value) || 0;
+            const nextMonthVar = Number(document.getElementById('simNextMonthVarSlider').value) || 0;
+
+            state.simConfig = { monthlyIncome: monthlyInc, monthlyExpense: monthlyExp, yearlyBonus, yearlySpecial };
+            document.getElementById('simExtraLabel').textContent = `+${formatYen(extraSavings)} / 月`;
+            document.getElementById('simNextMonthVarLabel').textContent = `${nextMonthVar > 0 ? '+' : (nextMonthVar === 0 ? '±' : '')}${formatYen(nextMonthVar)}`;
+
+            const baseNet = monthlyInc - monthlyExp;
+            const netEl = document.getElementById('simMonthlyNetDisplay');
+            netEl.textContent = `${baseNet >= 0 ? '+' : ''}${formatYen(baseNet)} / 月`;
+            netEl.className = `text-base font-bold ${baseNet >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+
+            let confirmed = state.baseBalance;
+            state.records.forEach(r => { if (r.status === 'confirmed') confirmed += (r.type === 'income' ? r.amount : -r.amount); });
+
+            const [refYear, refMonth] = (document.getElementById('txDate').value || getTodayStr()).split('-').map(Number);
+            const getYm = off => { const d = new Date(refYear, refMonth - 1 + off, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+            const getMLabel = off => `${new Date(refYear, refMonth - 1 + off, 1).getMonth() + 1}月末`;
+
+            let thisMonthDelta = 0;
+            state.records.forEach(r => { if (r.status === 'planned' && r.date.startsWith(getYm(0))) thisMonthDelta += (r.type === 'income' ? r.amount : -r.amount); });
+            const endThisMonth = confirmed + thisMonthDelta;
+            const getSpc = ym => state.records.filter(r => r.status === 'planned' && r.type === 'special' && r.date.startsWith(ym)).reduce((s, r) => s + r.amount, 0);
+
+            if (state.simHorizon === 'near') {
+                const spc1 = getSpc(getYm(1)), spc2 = getSpc(getYm(2)), spc3 = getSpc(getYm(3));
+                const b1 = endThisMonth + baseNet - spc1, b2 = b1 + baseNet - spc2, b3 = b2 + baseNet - spc3;
+                const a1 = b1 - nextMonthVar + extraSavings, a2 = a1 + baseNet - spc2 + extraSavings, a3 = a2 + baseNet - spc3 + extraSavings;
+
+                document.getElementById('projCard1Title').textContent = `今月末（${getMLabel(0)}・予定反映後）`;
+                document.getElementById('proj6mDisplay').textContent = formatYen(endThisMonth);
+                document.getElementById('proj6mDiff').textContent = `現在確定より ${endThisMonth - confirmed >= 0 ? '+' : ''}${formatYen(endThisMonth - confirmed)}`;
+                document.getElementById('projCard2Title').textContent = `翌月末（${getMLabel(1)}）の推定預金`;
+                document.getElementById('proj1yDisplay').textContent = formatYen(a1);
+                document.getElementById('proj1yDiff').textContent = `今月末より ${a1 - endThisMonth >= 0 ? '+' : ''}${formatYen(a1 - endThisMonth)}`;
+                document.getElementById('projCard3Title').textContent = `3ヶ月後（${getMLabel(3)}）の推定預金`;
+                document.getElementById('proj3yDisplay').textContent = formatYen(a3);
+                document.getElementById('proj3yDiff').textContent = `現在確定より ${a3 - confirmed >= 0 ? '+' : ''}${formatYen(a3 - confirmed)}`;
+                document.getElementById('nextMonthBreakdownTitle').textContent = `翌月（${getMLabel(1)}）の推定内訳`;
+                document.getElementById('nextMonthBreakdownText').innerHTML = `今月末(<b>${formatYen(endThisMonth)}</b>) ＋ ベース収支(<b>${baseNet >= 0 ? '+' : ''}${formatYen(baseNet)}</b>) － 特別費(<b>-${formatYen(spc1)}</b>) ＝ 翌月末 <b class="text-emerald-800 underline">${formatYen(a1)}</b>`;
+                document.getElementById('simChartSubtitle').textContent = '今月の予定と来月以降のベース収支・登録済み特別費を合算した直近予測です';
+                renderFutureChart(['現在', getMLabel(0), getMLabel(1), getMLabel(2), getMLabel(3)], [confirmed, endThisMonth, b1, b2, b3], [confirmed, endThisMonth, a1, a2, a3], (extraSavings > 0 || nextMonthVar !== 0));
+            } else {
+                const spcAvg = yearlySpecial / 12;
+                const labels = ['現在'], baseArr = [confirmed], impArr = [confirmed];
+                let rb = confirmed, ri = confirmed;
+                for (let m = 1; m <= 36; m++) {
+                    const bonus = (m % 6 === 0) ? (yearlyBonus / 2) : 0;
+                    rb += baseNet - spcAvg + bonus;
+                    ri += baseNet - spcAvg + bonus + extraSavings;
+                    if (m % 3 === 0) { labels.push(`${m}ヶ月後`); baseArr.push(Math.round(rb)); impArr.push(Math.round(ri)); }
+                }
+                const calcM = m => Math.round(confirmed + (baseNet - spcAvg + extraSavings) * m + (yearlyBonus / 2) * Math.floor(m / 6));
+                const v6 = calcM(6), v12 = calcM(12), v36 = calcM(36);
+                document.getElementById('projCard1Title').textContent = '半年後（6ヶ月後）の推定預金';
+                document.getElementById('proj6mDisplay').textContent = formatYen(v6);
+                document.getElementById('proj6mDiff').textContent = `現在より ${v6 - confirmed >= 0 ? '+' : ''}${formatYen(v6 - confirmed)}`;
+                document.getElementById('projCard2Title').textContent = '1年後（12ヶ月後）の推定預金';
+                document.getElementById('proj1yDisplay').textContent = formatYen(v12);
+                document.getElementById('proj1yDiff').textContent = `現在より ${v12 - confirmed >= 0 ? '+' : ''}${formatYen(v12 - confirmed)}`;
+                document.getElementById('projCard3Title').textContent = '3年後（36ヶ月後）の推定預金';
+                document.getElementById('proj3yDisplay').textContent = formatYen(v36);
+                document.getElementById('proj3yDiff').textContent = `現在より ${v36 - confirmed >= 0 ? '+' : ''}${formatYen(v36 - confirmed)}`;
+                document.getElementById('simChartSubtitle').textContent = 'ボーナスや年間特別費も加味した3年間の長期予測です';
+                renderFutureChart(labels, baseArr, impArr, extraSavings > 0);
+            }
+        }
+
+        function renderFutureChart(labels, baseData, impData, showImp) {
+            const ctx = document.getElementById('futureChart').getContext('2d');
+            if (futureChartInstance) futureChartInstance.destroy();
+            const datasets = [{ label: '基本ペース', data: baseData, borderColor: '#35503d', backgroundColor: 'rgba(74, 107, 83, 0.09)', borderWidth: 3, pointRadius: 4, tension: 0.25, fill: true }];
+            if (showImp) datasets.push({ label: '調整後の推定預金', data: impData, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', borderWidth: 3, borderDash: Array(2).fill(5), pointRadius: 4, tension: 0.25, fill: true });
+            futureChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: showImp, position: 'top' }, tooltip: { backgroundColor: '#0f172a', padding: 12, callbacks: { label: c => `${c.dataset.label}: ${formatYen(c.raw)}` } } },
+                    scales: { y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 }, callback: v => '¥' + Math.round(v / 10000) + '万' } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } }
+                }
+            });
+        }
+
+        async function generateNextMonthRoutine() {
+            const [refYear, refMonth] = (document.getElementById('txDate').value || getTodayStr()).split('-').map(Number);
+            const nd = new Date(refYear, refMonth, 1);
+            const ym = `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, '0')}`;
+            if (state.records.some(r => r.date.startsWith(ym) && r.memo && r.memo.includes('【翌月シミュレーション】'))) {
+                showToast(`${nd.getMonth() + 1}月分の基本予定は既に登録済みです`);
+                return;
+            }
+            const inc = Number(state.simConfig.monthlyIncome) || 250000;
+            const exp = Number(state.simConfig.monthlyExpense) || 180000;
+            const cash = Math.round((exp * 0.2) / 1000) * 1000;
+            const paypay = Math.round((exp * 0.35) / 1000) * 1000;
+            const fixed = Math.max(0, exp - cash - paypay);
+            const bid = Date.now();
+            const mNum = nd.getMonth() + 1;
+            state.records.push(
+                { id: String(bid + 1), date: `${ym}-05`, type: 'expense', category: '現金引出', amount: cash, status: 'planned', memo: `${mNum}月 生活費【翌月シミュレーション】` },
+                { id: String(bid + 2), date: `${ym}-25`, type: 'income', category: '給料', amount: inc, status: 'planned', memo: `${mNum}月分 給料【翌月シミュレーション】` },
+                { id: String(bid + 3), date: `${ym}-27`, type: 'expense', category: 'PayPay', amount: paypay, status: 'planned', memo: `${mNum}月 PayPay引落【翌月シミュレーション】` },
+                { id: String(bid + 4), date: `${ym}-27`, type: 'expense', category: 'クレカ・固定費', amount: fixed, status: 'planned', memo: `${mNum}月 固定費引落【翌月シミュレーション】` }
+            );
+            saveLocalBackup();
+            refreshUI();
+            showToast(`${mNum}月の基本予定（4件）を一括追加しました`);
+            if (state.gasUrl) await pushAllToGAS(true);
+        }
+        // --- [翌月・将来シミュレーター処理] ここまで ---
+
+        // --- [データ操作・モーダル・GAS同期処理] ここから ---
+        async function saveSimulatorSettings() {
+            updateFutureSimulation();
+            saveLocalBackup();
+            showToast('ベース収支設定を保存しました');
+            if (state.gasUrl) await pushAllToGAS(true);
+        }
+
+        async function handleAddTransaction(e) {
+            e.preventDefault();
+            const date = document.getElementById('txDate').value;
+            const amount = Number(document.getElementById('txAmount').value);
+            if (!date || amount <= 0) return;
+            state.records.push({
+                id: String(Date.now()), date, type: state.currentType, category: state.selectedCategory,
+                amount, status: document.getElementById('txStatus').value, memo: document.getElementById('txMemo').value.trim()
+            });
+            document.getElementById('txAmount').value = '';
+            document.getElementById('txMemo').value = '';
+            saveLocalBackup();
+            refreshUI();
+            showToast(state.currentType === 'special' ? '特別費をブロック登録しました' : 'リストに追加しました');
+            if (state.gasUrl) await pushAllToGAS(true);
+        }
+
+        async function toggleStatus(id) {
+            const t = state.records.find(r => r.id === id);
+            if (!t) return;
+            t.status = t.status === 'confirmed' ? 'planned' : 'confirmed';
+            saveLocalBackup();
+            refreshUI();
+            showToast(t.status === 'confirmed' ? '確定に変更しました' : '予定に変更しました');
+            if (state.gasUrl) await pushAllToGAS(true);
+        }
+
+        async function deleteRecord(id) {
+            state.records = state.records.filter(r => r.id !== id);
+            saveLocalBackup();
+            refreshUI();
+            showToast('削除しました');
+            if (state.gasUrl) await pushAllToGAS(true);
+        }
+
+        function setFilter(val) {
+            state.filter = val;
+            ['all', 'planned', 'special', 'confirmed'].forEach(f => {
+                document.getElementById(`filter-${f}`).className = f === val
+                    ? 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition'
+                    : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+            });
+            refreshUI();
+        }
+
+        function openModal(id) {
+            if (id === 'balanceModal') {
+                document.getElementById('baseBalanceInput').value = state.baseBalance;
+                document.getElementById('dangerThresholdInput').value = state.dangerThreshold;
+            } else if (id === 'gasModal') {
+                document.getElementById('gasUrlInput').value = state.gasUrl;
+            } else if (id === 'pinModal') {
+                document.getElementById('pinSettingInput').value = state.pinCode;
+            }
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        async function saveBaseBalance() {
+            const b = Number(document.getElementById('baseBalanceInput').value);
+            const d = Number(document.getElementById('dangerThresholdInput').value);
+            if (!isNaN(b)) state.baseBalance = b;
+            if (!isNaN(d)) state.dangerThreshold = d;
+            saveLocalBackup();
+            closeModal('balanceModal');
+            refreshUI();
+            showToast('基準残高と防衛ラインを更新しました');
+            if (state.gasUrl) await pushAllToGAS(true);
+        }
+
+        function updateConnectionBadge() {
+            const badge = document.getElementById('connectionBadge');
+            const dot = document.getElementById('connectionDot');
+            const text = document.getElementById('connectionText');
+            const syncBtn = document.getElementById('syncBtn');
+            if (state.gasUrl) {
+                badge.className = 'hidden sm:flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                text.textContent = 'スプシ連携中';
+                syncBtn.classList.remove('hidden');
+                syncBtn.classList.add('flex');
+            } else {
+                badge.className = 'hidden sm:flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                text.textContent = 'ローカル保存モード';
+                syncBtn.classList.add('hidden');
+                syncBtn.classList.remove('flex');
+            }
+        }
+
+        async function saveGasUrl() {
+            state.gasUrl = document.getElementById('gasUrlInput').value.trim();
+            saveLocalBackup();
+            updateConnectionBadge();
+            closeModal('gasModal');
+            if (state.gasUrl) { showToast('GAS URLを保存しました。同期します...'); await syncFromGAS(); }
+            else showToast('ローカル保存モードに切り替えました');
+        }
+
+        async function syncFromGAS() {
+            if (!state.gasUrl) return;
+            const icon = document.getElementById('syncIcon');
+            icon.classList.add('animate-spin');
+            try {
+                const res = await fetch(state.gasUrl + (state.gasUrl.includes('?') ? '&' : '?') + '_t=' + Date.now());
+                const data = await res.json();
+                if (data && Array.isArray(data.records)) {
+                    const cfgRec = data.records.find(r => String(r.id) === '__SYS_CONFIG__' || r.category === '__SYS_CONFIG__');
+                    state.records = data.records.filter(r => String(r.id) !== '__SYS_CONFIG__' && r.category !== '__SYS_CONFIG__');
+                    if (data.baseBalance !== undefined && data.baseBalance !== '') state.baseBalance = Number(data.baseBalance);
+                    if (data.dangerThreshold !== undefined && data.dangerThreshold !== '') state.dangerThreshold = Number(data.dangerThreshold);
+                    if (data.simConfig) state.simConfig = { ...state.simConfig, ...data.simConfig };
+                    if (cfgRec && cfgRec.memo) {
+                        try {
+                            const s = JSON.parse(cfgRec.memo);
+                            if (s.baseBalance !== undefined) state.baseBalance = Number(s.baseBalance);
+                            if (s.dangerThreshold !== undefined) state.dangerThreshold = Number(s.dangerThreshold);
+                            if (s.simConfig) state.simConfig = { ...state.simConfig, ...s.simConfig };
+                        } catch (e) {}
+                    }
+                    initSimulatorInputs();
+                    saveLocalBackup();
+                    refreshUI();
+                    showToast('スプレッドシートから最新データを読み込みました');
+                }
+            } catch (err) {
+                showToast('通信エラー：GASのURLまたは公開設定（全員）を確認してください', true);
+            } finally {
+                icon.classList.remove('animate-spin');
+            }
+        }
+
+        async function pushAllToGAS(silent = false) {
+            if (!state.gasUrl) { showToast('先にGASのWebアプリURLを入力してください', true); return; }
+            try {
+                const clean = state.records.filter(r => String(r.id) !== '__SYS_CONFIG__' && r.category !== '__SYS_CONFIG__');
+                const sysRec = {
+                    id: '__SYS_CONFIG__', date: '9999-12-31', type: 'expense', category: '__SYS_CONFIG__', amount: 0, status: 'confirmed',
+                    memo: JSON.stringify({ baseBalance: state.baseBalance, dangerThreshold: state.dangerThreshold, simConfig: state.simConfig })
+                };
+                await fetch(state.gasUrl, {
+                    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ baseBalance: state.baseBalance, dangerThreshold: state.dangerThreshold, simConfig: state.simConfig, records: [...clean, sysRec] })
+                });
+                if (!silent) showToast('スプレッドシートへ全データを保存しました');
+            } catch (err) {
+                showToast('スプレッドシートへの保存に失敗しました', true);
+            }
+        }
+
+        function copyGasCode() {
+            navigator.clipboard.writeText(document.getElementById('gasCodeBlock').innerText).then(() => {
+                const t = document.getElementById('copyBtnText');
+                t.textContent = 'コピーしました！';
+                setTimeout(() => { t.textContent = 'GASコードをコピー'; }, 2000);
+            });
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            document.getElementById('toastIcon').className = isError ? 'ph ph-warning-circle text-rose-400 text-xl' : 'ph ph-check-circle text-emerald-400 text-xl';
+            toast.classList.remove('hidden');
+            setTimeout(() => { toast.classList.add('hidden'); }, 3000);
+        }
+        // --- [データ操作・モーダル・GAS同期処理] ここまで ---
+
+        // === [新規機能追加エリアJS] 新しいブロックはこの真上に貼り付け ===
+    </script>
+</body>
+</html>
