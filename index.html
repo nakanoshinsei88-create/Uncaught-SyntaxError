@@ -1205,18 +1205,67 @@ function formatDateStr(val) {
             updateSimYearButtons();
         }
 
+        function toggleSimBreakdown() {
+            const box = document.getElementById('simAutoBreakdown');
+            const btn = document.getElementById('simBreakdownToggleBtn');
+            if (!box || !btn) return;
+            const isHidden = box.classList.toggle('hidden');
+            btn.textContent = isHidden ? '内訳を見る' : '内訳を閉じる';
+        }
+
+        function renderSimBreakdownBox(sections) {
+            const noteEl = document.getElementById('simAutoNote');
+            if (!noteEl) return;
+            let box = document.getElementById('simAutoBreakdown');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'simAutoBreakdown';
+                box.className = 'mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-2xs text-slate-700';
+                noteEl.insertAdjacentElement('afterend', box);
+            }
+            box.classList.remove('hidden');
+
+            box.innerHTML = sections.map(sec => {
+                const entries = Object.entries(sec.mapObj).sort(([a], [b]) => b.localeCompare(a));
+                if (entries.length === 0) {
+                    return `<div class="border-b border-slate-200/80 pb-2 last:border-b-0 last:pb-0">
+                        <div class="flex items-center justify-between font-bold text-slate-600">
+                            <span>${sec.title}</span>
+                            <span class="text-slate-400 font-medium">確定データなし（元の値を維持）</span>
+                        </div>
+                    </div>`;
+                }
+                const rowsHtml = entries.map(([period, val]) => {
+                    const label = sec.isYear ? `${period}年` : `${period.replace('-', '年')}月`;
+                    return `<div class="flex items-center justify-between text-slate-600 pl-2">
+                        <span>${label}</span>
+                        <span class="font-semibold">${formatYen(val)}</span>
+                    </div>`;
+                }).join('');
+                return `<div class="border-b border-slate-200/80 pb-2 last:border-b-0 last:pb-0 space-y-1">
+                    <div class="flex items-center justify-between font-bold text-slate-800">
+                        <span>${sec.title}（${entries.length}${sec.unit}平均）</span>
+                        <span class="text-emerald-700">${formatYen(sec.avg)}</span>
+                    </div>
+                    <div class="space-y-0.5">${rowsHtml}</div>
+                </div>`;
+            }).join('');
+        }
+
         function autoEstimateBaseFromRecords() {
-            if (!state.records || state.records.length === 0) {
-                showToast('計算できる登録データがまだありません', true);
+            const confirmedRecords = (state.records || []).filter(r => r.status === 'confirmed');
+            if (confirmedRecords.length === 0) {
+                showToast('確定済みの登録データがまだありません', true);
                 return;
             }
-            const incomeByMonth = {};
+
+            const salaryByMonth = {};
             const expenseByMonth = {};
             const cashByMonth = {};
             const bonusByYear = {};
             const specialByYear = {};
 
-            state.records.forEach(r => {
+            confirmedRecords.forEach(r => {
                 const norm = normalizeDateStr(r.date);
                 const ym = norm.slice(0, 7);
                 const yr = norm.slice(0, 4);
@@ -1224,10 +1273,10 @@ function formatDateStr(val) {
                 if (amt <= 0) return;
 
                 if (r.type === 'income') {
-                    if (r.category === 'ボーナス') {
+                    if (r.category === '給料') {
+                        salaryByMonth[ym] = (salaryByMonth[ym] || 0) + amt;
+                    } else if (r.category === 'ボーナス') {
                         bonusByYear[yr] = (bonusByYear[yr] || 0) + amt;
-                    } else {
-                        incomeByMonth[ym] = (incomeByMonth[ym] || 0) + amt;
                     }
                 } else if (r.type === 'special') {
                     specialByYear[yr] = (specialByYear[yr] || 0) + amt;
@@ -1240,20 +1289,20 @@ function formatDateStr(val) {
                 }
             });
 
-            const calcAvg = mapObj => {
+            const calcExactAvg = mapObj => {
                 const vals = Object.values(mapObj);
                 if (vals.length === 0) return null;
                 const sum = vals.reduce((a, b) => a + b, 0);
-                return Math.round((sum / vals.length) / 1000) * 1000;
+                return Math.round(sum / vals.length);
             };
 
-            const avgInc = calcAvg(incomeByMonth);
-            const avgExp = calcAvg(expenseByMonth);
-            const avgCash = calcAvg(cashByMonth);
-            const avgBonus = calcAvg(bonusByYear);
-            const avgSpecial = calcAvg(specialByYear);
+            const avgSalary = calcExactAvg(salaryByMonth);
+            const avgExp = calcExactAvg(expenseByMonth);
+            const avgCash = calcExactAvg(cashByMonth);
+            const avgBonus = calcExactAvg(bonusByYear);
+            const avgSpecial = calcExactAvg(specialByYear);
 
-            if (avgInc !== null) document.getElementById('simMonthlyIncome').value = avgInc;
+            if (avgSalary !== null) document.getElementById('simMonthlyIncome').value = avgSalary;
             if (avgExp !== null) document.getElementById('simMonthlyExpense').value = avgExp;
             if (avgCash !== null) document.getElementById('simMonthlyCash').value = avgCash;
             if (avgBonus !== null) document.getElementById('simYearlyBonus').value = avgBonus;
@@ -1261,12 +1310,19 @@ function formatDateStr(val) {
 
             const noteEl = document.getElementById('simAutoNote');
             if (noteEl) {
-                const incMonths = Object.keys(incomeByMonth).length;
-                const expMonths = Object.keys(expenseByMonth).length;
-                noteEl.textContent = `登録実績（収入${incMonths}ヶ月分・支出${expMonths}ヶ月分）から千円単位で自動平均を反映しました。`;
+                noteEl.innerHTML = `確定済みデータのみ（お給料は「給料」カテゴリ限定）で平均を反映しました。 <button type="button" id="simBreakdownToggleBtn" onclick="toggleSimBreakdown()" class="text-emerald-700 font-bold underline hover:text-emerald-900 ml-1">内訳を閉じる</button>`;
             }
+
+            renderSimBreakdownBox([
+                { title: 'お給料（給料カテゴリ）', mapObj: salaryByMonth, avg: avgSalary, unit: 'ヶ月', isYear: false },
+                { title: 'ボーナス', mapObj: bonusByYear, avg: avgBonus, unit: '年', isYear: true },
+                { title: '支出・引落（現金引出除く）', mapObj: expenseByMonth, avg: avgExp, unit: 'ヶ月', isYear: false },
+                { title: '現金引出', mapObj: cashByMonth, avg: avgCash, unit: 'ヶ月', isYear: false },
+                { title: '特別費', mapObj: specialByYear, avg: avgSpecial, unit: '年', isYear: true }
+            ]);
+
             updateFutureSimulation();
-            showToast('実績データから各平均値を自動反映しました');
+            showToast('確定済みデータから各平均値と内訳を反映しました');
         }
 
         function updateFutureSimulation() {
